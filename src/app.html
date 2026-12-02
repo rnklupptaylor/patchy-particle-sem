@@ -1,0 +1,1615 @@
+<title>Patchy Particle SEM</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Dark by default (as in the other IPT apps); the menu switches to light. Image areas stay dark in both themes. */
+:root {
+  --bg: #0f0f0e; --surface: #1a1a19; --surface-2: #232321; --surface-3: #2e2e2b;
+  --ink: #f0efec; --ink-2: #c3c2b7; --muted: #959489; --line: #33332f;
+  --accent: #3987e5; --accent-ink: #ffffff; --accent-soft: #1d2d42; --ok: #6cc48a; --warn: #e2a54b; --danger: #ef7d6d;
+  --view: #0a0a09; --view-ink: #e4e3dd;
+  --f-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 10px; color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f3f3f0; --surface: #fcfcfb; --surface-2: #f0efea; --surface-3: #e5e4dd;
+  --ink: #1b1b19; --ink-2: #45453f; --muted: #6b6a62; --line: #dcdbd4;
+  --accent: #2a78d6; --accent-ink: #ffffff; --accent-soft: #e3eefb; --ok: #2f7d4a; --warn: #9a5b00; --danger: #b3412f;
+  color-scheme: light;
+}
+* { box-sizing: border-box }
+html, body { height: 100%; margin: 0 }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--f-body); -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important }
+.app { display: grid; height: 100%; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "top top" "rail main"; }
+
+/* ---------- top bar */
+.top { grid-area: top; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; min-height: 52px; padding-block: 6px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--surface); border-bottom: 1px solid var(--line); position: relative; z-index: 5; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand svg { flex: none }
+.brand b { display: block; font-size: 16px; letter-spacing: .01em; }
+.brand span { display: block; font-size: 12px; color: var(--muted); }
+.tabs { display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tab { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; border: 0; background: none; color: var(--ink-2); padding: 7px 12px; border-radius: var(--r); cursor: pointer; font-size: 14px; }
+.tab .n { font: 500 11.5px var(--f-mono); color: var(--muted); }
+.tab:hover { background: var(--surface-2); color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); }
+.tab[aria-selected="true"] .n { color: var(--accent); }
+.actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.btn { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 6px 12px; border-radius: var(--r); cursor: pointer; font-size: 14px; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.quiet { background: none; border-color: transparent; color: var(--ink-2); }
+.btn.quiet:hover { background: var(--surface-2); color: var(--ink); }
+.btn.sm { padding: 4px 10px; font-size: 13px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.icon { width: 38px; height: 34px; padding: 0; display: grid; place-items: center; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menuwrap { position: relative; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 250px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 12px 32px rgba(0,0,0,.35); padding: 6px; z-index: 20; }
+.menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 14px; }
+.menu button:hover { background: var(--surface-2); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+.menu .k { font: 12px var(--f-mono); color: var(--muted); }
+.menu .info { font-size: 12px; color: var(--muted); padding: 4px 10px 6px; }
+
+/* ---------- control rail */
+.rail { grid-area: rail; overflow-y: auto; background: var(--surface); border-right: 1px solid var(--line); padding-block: 12px 28px; padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: 14px; min-width: 0; }
+.rail h2 { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 2px 2px 8px; font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; }
+.chip:hover { color: var(--ink); border-color: var(--muted); }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 12px 12px; }
+.presets .plab { width: 100%; font-size: 12px; color: var(--muted); }
+.presets .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+details { border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 8px; background: var(--surface); }
+details[open] { background: var(--surface-2); }
+summary { list-style: none; cursor: pointer; padding: 9px 12px; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; border-radius: var(--r); }
+summary::-webkit-details-marker { display: none }
+summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; margin-right: 3px; flex: none; }
+details[open] > summary::before { transform: rotate(45deg); }
+summary { flex-wrap: wrap; }
+summary .snote { flex-basis: 100%; padding-left: 18px; font: 400 12px var(--f-body); color: var(--muted); }
+details:not([open]) > summary .snote { display: none; }
+summary .snote.instant { color: var(--ok); }
+summary .snote.live { color: var(--accent); }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 5px 10px; align-items: center; padding: 2px 12px 12px; }
+.grid label { font-size: 13px; color: var(--ink-2); min-width: 0; }
+.grid label .u { color: var(--muted); font-size: 12px; }
+.grid input, .grid select, .strip select { width: 100%; font: 13px var(--f-mono); padding: 4px 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; font-variant-numeric: tabular-nums; }
+.grid input:disabled, .grid select:disabled { opacity: .45; cursor: not-allowed; }
+.grid label.off { opacity: .5; }
+.grid input[type=checkbox] { width: 18px; height: 18px; justify-self: start; accent-color: var(--accent); }
+.grid .focus label { color: var(--ink); }
+.grid input.hl { border-color: var(--accent); }
+.note { font-size: 12.5px; color: var(--muted); margin: 10px 2px; }
+
+/* ---------- main area */
+main { grid-area: main; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; min-width: 0; }
+.strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-block: 8px; padding-left: 14px; padding-right: max(14px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--ink-2); min-height: 48px; }
+.strip .sp { flex: 1 }
+.strip .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+input.num { width: 64px; font: 13px var(--f-mono); padding: 4px 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; }
+.selpanel { position: absolute; right: 10px; top: 46px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: calc(100% - 20px); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.selpanel label { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); }
+.selpanel input:disabled { opacity: .5; }
+.selnote { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.selnote:empty { display: none; }
+.simgrid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px; align-items: center; margin: 12px 0; }
+.simgrid .chips { margin: 0; }
+.simout { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; font: 13px/1.6 var(--f-mono); color: var(--ink); }
+.dfoot { display: flex; justify-content: flex-end; gap: 8px; padding: 0 22px 18px; }
+.strip select { width: auto; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: none; padding: 4px 10px; font-size: 13px; cursor: pointer; color: var(--ink-2); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); }
+.stage { position: relative; background: var(--view); min-height: 280px; overflow: hidden; touch-action: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+body.space .stage canvas, .stage.grab canvas { cursor: grab; }
+.stage.grabbing canvas { cursor: grabbing !important; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1px; background: var(--line); min-height: 0; }
+.hud { position: absolute; left: 10px; top: 10px; right: 10px; color: var(--view-ink); font: 12px/1.5 var(--f-mono); pointer-events: none; text-shadow: 0 1px 2px #000; }
+.hud .t { display: inline-block; background: rgba(10,10,9,.72); padding: 4px 8px; border-radius: 6px; }
+.legend { position: absolute; left: 10px; bottom: 10px; right: 10px; color: var(--view-ink); font: 12px var(--f-mono); pointer-events: none; }
+.legend .t { display: inline-block; background: rgba(10,10,9,.72); padding: 4px 8px; border-radius: 6px; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.stats { font: 12px var(--f-mono); color: var(--muted); }
+.stale { color: var(--warn); }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding-block: 8px; padding-left: 14px; padding-right: max(14px, env(safe-area-inset-right, 0px)); padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--surface); font-size: 13px; }
+.bar { flex: 1 1 200px; height: 6px; background: var(--surface-3); border-radius: 3px; overflow: hidden; min-width: 120px; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+
+/* ---------- export cards */
+.cards { overflow-y: auto; padding: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-content: start; background: var(--bg); }
+.card { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.card b { font-size: 14.5px; }
+.card p { margin: 0; font-size: 13px; color: var(--ink-2); flex: 1; }
+.card .btn { align-self: flex-start; }
+.exnote { grid-column: 1 / -1; font-size: 13px; color: var(--muted); margin: 0; }
+
+/* ---------- about dialog */
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); max-width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; }
+dialog::backdrop { background: rgba(0,0,0,.55); }
+dialog .dh { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
+dialog .dh b { font-size: 17px; }
+dialog .db { padding: 6px 22px 20px; font-size: 14.5px; }
+dialog h3 { font-size: 15px; margin: 16px 0 4px; }
+dialog p { margin: 0 0 8px; color: var(--ink-2); }
+dialog ol.rules { margin: 4px 0 10px; padding-left: 22px; color: var(--ink-2); }
+dialog ol.rules li { margin-bottom: 7px; }
+dialog ol.rules b { color: var(--ink); }
+dialog ol.refs { margin: 4px 0 10px; padding-left: 22px; color: var(--ink-2); font-size: 13.5px; }
+dialog ol.refs li { margin-bottom: 6px; }
+input[type=file] { display: none; }
+
+@media (max-width: 820px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; grid-template-areas: "top" "main" "rail"; height: auto; }
+  .tabs { order: 3; flex-basis: 100%; }
+  .rail { border-right: 0; border-top: 1px solid var(--line); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .stage { min-height: 72vw; }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .split .legend { display: none; }
+  .selpanel { top: auto; bottom: 10px; left: 10px; right: 10px; }
+  #specStage:has(.selpanel:not([hidden])) .legend { display: none; }
+  .cards { padding: 16px; }
+  .brand span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .bar > i, summary::before { transition: none } }
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 1v9" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/><path d="M11 7l4 4 4-4" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="20" r="8.5" fill="var(--surface-3)" stroke="var(--muted)" stroke-width="1.2"/><path d="M8.2 15a8.5 8.5 0 0 1 13.6 0l-1.9 1.2a6.6 6.6 0 0 0-9.8 0z" fill="var(--ink)"/></svg>
+      <div><b>Patchy Particle SEM</b><span>3D Monte Carlo · SE + BSE</span></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button class="tab" role="tab" id="tabSpec" type="button" aria-selected="true" title="Top view of the 3D specimen model, not an SEM image: one vertical ray per pixel, grey level from the material (white = patch metal) and the surface slope. No lighting, shadows or electrons."><span class="n">01</span><span>Specimen model (top view)</span></button>
+      <button class="tab" role="tab" id="tabEdge" type="button" aria-selected="false"><span class="n">02</span><span>Patch cross section and plan view</span></button>
+      <button class="tab" role="tab" id="tabImg" type="button" aria-selected="false"><span class="n">03</span><span>Simulated image</span></button>
+      <button class="tab" role="tab" id="tabExport" type="button" aria-selected="false"><span class="n">04</span><span>Export</span></button>
+    </nav>
+    <div class="actions">
+      <button class="btn primary" id="btnRun" type="button" title="Ctrl + Enter">Simulate image</button>
+      <button class="btn" id="btnCancel" type="button" disabled>Cancel</button>
+      <div class="menuwrap">
+        <button class="btn quiet icon" id="btnMenu" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+        <div class="menu" id="menu" role="menu" hidden>
+          <button type="button" role="menuitem" id="mAbout">About the model</button>
+          <hr>
+          <button type="button" role="menuitem" id="mLoad">Load settings…</button>
+          <button type="button" role="menuitem" id="mSave">Save settings</button>
+          <button type="button" role="menuitem" id="mSpecimen">Load specimen file…</button>
+          <button type="button" role="menuitem" id="mReset">Reset all settings</button>
+          <hr>
+          <button type="button" role="menuitem" id="mTheme">Light mode <span class="k" id="mThemeK">dark</span></button>
+        </div>
+      </div>
+    </div>
+    <input type="file" id="fileSettings" accept=".json,application/json">
+    <input type="file" id="fileSpecimen" accept=".json,.txt">
+  </header>
+
+  <aside class="rail" id="controls" aria-label="Settings"></aside>
+
+  <main>
+    <section class="pane" id="viewSpec">
+      <div class="strip">
+        <button class="btn sm" type="button" id="bFitSpec" title="Set the scan area so that it encloses every core with a 50 nm margin, then zoom to it">Fit scan area to specimen</button>
+        <button class="btn sm" type="button" id="bFitRoi">Zoom to scan area</button>
+        <span class="sep"></span>
+        <button class="btn sm" type="button" id="bDilate" title="Move the cores apart so that every gap between neighbouring cores grows by this distance. Overlaps are relaxed with the smallest possible moves.">Dilate by</button>
+        <input type="number" id="dilVal" value="5" min="0" step="1" class="num" aria-label="Dilate distance in nm" title="Distance in nm added to the gaps between neighbouring cores"><span>nm</span>
+        <button class="btn sm" type="button" id="bUndo" disabled title="Undo the last rotation or dilation">Undo</button>
+      </div>
+      <div class="stage" id="specStage"><canvas id="specCanvas"></canvas><div class="hud" id="specHud"></div>
+        <div class="selpanel" id="selPanel" hidden>
+          <b id="selName">Core</b>
+          <label>tilt <input type="number" id="selTilt" step="1" class="num" title="Angle between the patch axis and the vertical (0° = patch on top, 90° = patch on the side, 180° = patch underneath)"></label>
+          <label>azimuth <input type="number" id="selAz" step="1" class="num" title="Direction of the patch axis in the image plane (0° = right, 90° = up)"></label>
+          <button class="btn sm primary" type="button" id="bRotate" title="Rotate the core in 3D: drag on the image, or type the angles. Click again to drop it in the new orientation.">Rotate</button>
+          <button class="btn sm quiet" type="button" id="bDeselect" aria-label="Deselect">✕</button>
+          <span class="selnote" id="selNote"></span>
+        </div></div>
+    </section>
+
+    <section class="pane" id="viewEdge" hidden>
+      <div class="strip">
+        <span id="edgeHelp">Click a Patch surface setting to see what it controls. Drag in the plan view to move the section line.</span>
+        <span class="sp"></span>
+        <button class="btn sm" type="button" id="bFitEdge">Reset views</button>
+      </div>
+      <div class="split">
+        <div class="stage" id="xsStage"><canvas id="xsCanvas"></canvas><div class="hud"><span class="t">Cross section (radial slice, true scale)</span></div><div class="legend"><span class="t" id="xsLegend"></span></div></div>
+        <div class="stage" id="planStage"><canvas id="planCanvas"></canvas><div class="hud"><span class="t">Plan view of the patch rim (looking along the patch axis)</span></div><div class="legend"><span class="t" id="planLegend"></span></div></div>
+      </div>
+    </section>
+
+    <section class="pane" id="viewImg" hidden>
+      <div class="strip">
+        <label for="f_detector">Show</label>
+        <select id="f_detector"></select>
+        <button class="btn sm" type="button" id="bFitImg">Fit</button>
+        <button class="btn sm" type="button" id="b11Img">1:1</button>
+        <span class="mono" id="zoomImg"></span>
+        <span class="sp"></span>
+        <span class="stats" id="statsLine"></span>
+      </div>
+      <div class="stage" id="imgStage"><canvas id="imgCanvas"></canvas><div class="legend"><span class="t" id="imgLegend"></span></div></div>
+    </section>
+
+    <section class="pane" id="viewExport" hidden>
+      <div class="strip"><span id="exportState">No image yet.</span></div>
+      <div class="cards" id="exportCards"></div>
+    </section>
+
+    <footer class="status">
+      <span id="stage" class="mono">Ready</span>
+      <div class="bar"><i id="barFill"></i></div>
+      <span id="eta" class="mono"></span>
+    </footer>
+  </main>
+</div>
+
+<dialog id="dlgAbout" aria-labelledby="aboutTitle">
+  <div class="dh"><b id="aboutTitle">About the model</b><button class="btn quiet sm" type="button" id="aboutClose">Close</button></div>
+  <div class="db">
+    <h3>What is simulated</h3>
+    <p>Each pixel is hit by many primary electrons from a focused, convergent probe. Every electron is followed in 3D through the silica cores, the patch metal, the native oxide and the silicon wafer until it stops or leaves. Elastic scattering uses the screened Rutherford cross-section (Joy); energy loss uses the Joy–Luo continuous slowing-down approximation.</p>
+    <h3>The rules applied at every step</h3>
+    <p>Each primary electron starts with the full beam energy E₀ at a random point of the probe (Gaussian spot of the set FWHM, focused at the set height) and a random direction inside the convergence cone. Then these rules repeat until it stops or leaves:</p>
+    <ol class="rules">
+      <li><b>Where am I?</b> Find the material at the current point: vacuum, silica core, patch metal, native oxide or silicon. In vacuum, fly straight to the next surface, or count the electron as backscattered if it leaves upward.</li>
+      <li><b>How far to the next collision?</b> Draw a random step length s = −λ ln(R), with R uniform in (0, 1) and λ the elastic mean free path of this material at the current energy, from the screened Rutherford cross-section σ(Z, E) and the atom density (λ = 1/(Nσ)).</li>
+      <li><b>Does it cross a surface first?</b> If the straight path reaches a material boundary (core, patch surface including its grains and edge, oxide, wafer) before s, stop at the boundary, without scattering, and go back to rule 1 in the new material.</li>
+      <li><b>Lose energy along the way.</b> Subtract ΔE = S(E) × step length, with the Joy–Luo stopping power S = 78 500 (ρ/E) Σ (Z/A) ln(1.166 (E + 0.85 J)/J), J = mean ionisation energy.</li>
+      <li><b>Make secondary electrons.</b> Split the step into short pieces. For each piece, the energy lost there times the chance that an SE made there gets out, 0.5 exp(−d/λ_SE) with d the distance to the nearest surface, times the chance that the in-lens detector can see that surface point, is added to the pixel's tally. It goes into SE1 if the primary has travelled less than 30 nm, otherwise SE2, and is kept separately for each material.</li>
+      <li><b>Scatter.</b> At the collision, pick the atom (for silica: Si or O, in proportion to their cross-sections) and a new direction: polar angle from the screened Rutherford distribution, cos θ = 1 − 2αR/(1 + α − R), with screening parameter α = 3.4×10⁻³ Z^0.67/E; azimuth uniform in 0–360°.</li>
+      <li><b>Stop?</b> Stop following the electron when its energy is below 0.1 keV, or when it is deeper in the wafer than its range (Kanaya–Okayama) and can no longer get back to the surface.</li>
+    </ol>
+    <p>Each pixel repeats this for the set number of trajectories and averages the tallies. Noise from the finite number of trajectories is reduced by the SE2 smoothing; the shot noise you see comes from the set dose, not from the trajectory count.</p>
+    <h3>Secondary electrons</h3>
+    <p>Along each path the energy deposited makes secondary electrons. Their chance of escaping falls exponentially with the distance to the nearest surface (escape depth λ per material). An escaping electron counts for the in-lens detector only if its surface point has a line of sight upward, so electrons made between touching cores or under a patch overhang are partly lost. Electrons made in the first 30 nm of a path (SE1) are kept apart from the rest (SE2, made by electrons that scattered deeper).</p>
+    <h3>Yields and calibration</h3>
+    <p>The run stores energy-loss sums per material. A flat bulk run of each material sets the scale so that a flat surface gives the chosen SE yield at this voltage. That is why yields, charging, dose, noise and extra probe blur change the image at once, without a new run. Default yields come from the universal yield curve with literature δmax and Emax (Lin and Joy 2005 for Ag and Si; Barnard, Bojko and Hilleret 1997 for quartz).</p>
+    <h3>Charging</h3>
+    <p>A small positive potential on the silica particles returns the slowest secondary electrons. The fraction that still escapes follows the Chung–Everhart energy spectrum with the material's electron affinity or work function. The wafer is grounded.</p>
+    <h3>Patches</h3>
+    <p>A patch is a lens: the region outside the core and inside a second, offset sphere. Its centre thickness is set in nm and its size either as a fraction of the core surface or as a diameter in nm, so patch growth can be made independent of core size. Its surface is a gentle polycrystalline height field: a continuous film, Gaussian grain bumps, and an outline made of rounded lobes around the rim grains. The edge profile can be a rounded nose with a slight undercut (default, with the upper surface rising over a set width), a step with a rounded top corner, or a wedge.</p>
+    <h3>Specimen preview</h3>
+    <p>The Specimen tab shows the ground truth seen from above (material and surface slope), not an SEM image. It is there to place the scan area before a run.</p>
+    <h3>References</h3>
+    <ol class="refs">
+      <li>D. C. Joy, <i>Monte Carlo Modeling for Electron Microscopy and Microanalysis</i>, Oxford University Press, New York (1995). ISBN 978-0-19-508874-8. Single-scattering Monte Carlo with the screened Rutherford cross-section.</li>
+      <li>D. C. Joy and S. Luo, “An empirical stopping power relationship for low-energy electrons”, <i>Scanning</i> 11, 176–180 (1989). doi:10.1002/sca.4950110404. Energy loss along the path.</li>
+      <li>K. Kanaya and S. Okayama, “Penetration and energy-loss theory of electrons in solid targets”, <i>J. Phys. D: Appl. Phys.</i> 5, 43–58 (1972). doi:10.1088/0022-3727/5/1/308. Electron range, used to stop electrons that can no longer return to the surface.</li>
+      <li>H. Seiler, “Secondary electron emission in the scanning electron microscope”, <i>J. Appl. Phys.</i> 54, R1–R18 (1983). doi:10.1063/1.332840. Exponential escape of secondary electrons with depth.</li>
+      <li>Y. Lin and D. C. Joy, “A new examination of secondary electron yield data”, <i>Surf. Interface Anal.</i> 37, 895–900 (2005). doi:10.1002/sia.2107. Universal yield curve; δmax and Emax for Ag and Si.</li>
+      <li>J. Barnard, I. Bojko and N. Hilleret, “Measurements of the secondary electron emission of some insulators”, CERN LHC-VAC Vacuum Technical Note (1997); arXiv:1302.2333. Quartz δmax 3.0–3.15 at 370–405 eV.</li>
+      <li>M. S. Chung and T. E. Everhart, “Simple calculation of energy distribution of low-energy secondary electrons emitted from metals under electron bombardment”, <i>J. Appl. Phys.</i> 45, 707–709 (1974). doi:10.1063/1.1663306. Secondary-electron energy spectrum, used for the charging correction.</li>
+    </ol>
+    <p>The in-lens detection by line of sight, the patch geometry (lens shape, grains, lobed rim, rounded nose) and the specimen editing are simplifications made for this app; describe them in a methods section rather than citing them.</p>
+    <h3>Limits</h3>
+    <p>No diffraction or channelling contrast, no detector energy filtering, no time-dependent charging, and a fixed surface potential for all cores. It is a model, so compare it with real images before drawing conclusions.</p>
+  <h3>Version</h3>
+    <p>Patchy Particle SEM version 1.0, December 2026. Created by Claude Opus 5.5 in conversation with Prof. Robin Klupp Taylor (FAU Erlangen-Nürnberg).</p>
+  </div>
+</dialog>
+
+<dialog id="dlgSim" aria-labelledby="simTitle">
+  <div class="dh"><b id="simTitle">Simulate image</b><button class="btn quiet sm" type="button" id="simX" aria-label="Close">✕</button></div>
+  <div class="db">
+    <p id="simArea"></p>
+    <div class="simgrid">
+      <label for="simPx" title="Size of one image pixel on the specimen. Smaller pixels show finer detail but take longer.">Pixel size (nm/px)</label>
+      <div class="chips" id="simPxChips"><input type="number" id="simPx" class="num" step="0.01" min="0.1"></div>
+      <label for="simNtr" title="Primary electrons simulated per pixel. More trajectories reduce Monte Carlo noise (not the shot noise, which is set by the dose).">Trajectories per pixel</label>
+      <div class="chips"><input type="number" id="simNtr" class="num" step="1" min="1"></div>
+      <label for="simCollK" title="Rays used to test whether a surface point can be seen by the in-lens detector. More rays give smoother shadowing but a slower set-up.">Collection rays per surface point</label>
+      <div class="chips"><input type="number" id="simCollK" class="num" step="8" min="8"></div>
+      <label for="simSeed" title="Seed of the Monte Carlo random numbers. Change it to get an independent noise realisation of the same image.">Monte Carlo seed</label>
+      <div class="chips"><input type="number" id="simSeed" class="num" step="1" min="0"></div>
+    </div>
+    <div class="simout" id="simOut"></div>
+  </div>
+  <div class="dfoot"><button class="btn" type="button" id="simCancel">Cancel</button><button class="btn primary" type="button" id="simGo">Simulate</button></div>
+</dialog>
+
+<script id="engineSrc" type="text/plain">/*ENGINE*/</script>
+<script id="defaultSrc" type="text/plain">/*DEFAULT*/</script>
+<script>
+"use strict";
+// ============================================================================ parameters
+// kind: "spec" changes the specimen, "patch" the patch surface, "sim" needs a new Monte Carlo run, "post" is applied instantly
+const SCHEMA = [
+  { title: "Core particles", fields: [
+    ["N", "Number of cores", "", "int", 100, "gen"],
+    ["D", "Core diameter (mean)", "nm", "num", 250, "gen"],
+    ["Dsd", "Core diameter spread (1σ)", "%", "num", 5, "gen"],
+  ] },
+  { title: "Patch geometry", fields: [
+    ["fracPatched", "Fraction of cores with a patch", "", "num", 0.95, "gen"],
+    ["sizeMode", "Patch size given as", "", "select", "cov", "spec", [["cov", "Fraction"], ["diam", "Diameter"]]],
+    ["cov", "Patch coverage of the core surface", "", "num", 0.25, "spec"],
+    ["patchD", "Patch diameter, rim to rim", "nm", "num", 216, "spec"],
+    ["covSd", "Patch size spread between cores (1σ)", "%", "num", 10, "gen"],
+    ["Tc", "Patch centre thickness", "nm", "num", 20, "spec"],
+  ] },
+  { title: "Patch surface", note: "Updates tab 02 as you type", noteClass: "live", presets: [
+      ["Ideal smooth patch and edge", "No grains: a smooth lens with a perfectly circular rim", { spacing: 22, bumpA: 0, bumpSd: 0, bumpSig: 7, lobeR: 0, lobeSd: 0, soft: 0.5, inner: 0 }],
+      ["Low roughness", "The default. Shallow grains and a gently wavy rim (rim about 9 % longer than a circle, surface roughness about 0.6 nm rms)", { spacing: 22, bumpA: 2, bumpSd: 0.75, bumpSig: 8, lobeR: 14, lobeSd: 0.05, soft: 9, inner: 2 }],
+      ["Medium roughness", "Moderate grains and a lobed rim (rim about 20 % longer than a circle, surface roughness about 1.2 nm rms)", { spacing: 22, bumpA: 4, bumpSd: 1.5, bumpSig: 7, lobeR: 16, lobeSd: 0.15, soft: 4.5, inner: 10 }],
+      ["High roughness", "Pronounced grains and a strongly lobed rim (rim about 60 % longer than a circle, surface roughness about 2 nm rms)", { spacing: 26, bumpA: 7, bumpSd: 2.5, bumpSig: 6, lobeR: 19, lobeSd: 0.3, soft: 2, inner: 20 }],
+    ], fields: [
+    ["spacing", "Grain spacing", "nm", "num", 22, "patch"],
+    ["hMin", "Minimum film thickness", "nm", "num", 8, "patch"],
+    ["bumpA", "Grain bump height", "nm", "num", 2, "patch"],
+    ["bumpSd", "Bump height spread (1σ)", "nm", "num", 0.75, "patch"],
+    ["bumpSig", "Bump width (Gaussian σ)", "nm", "num", 8, "patch"],
+    ["lobeR", "Edge lobe radius", "nm", "num", 14, "patch"],
+    ["lobeSd", "Edge lobe radius spread", "", "num", 0.05, "patch"],
+    ["soft", "Edge lobe blending", "nm", "num", 9, "patch"],
+    ["inner", "Continuous film inside the rim", "nm", "num", 2, "patch"],
+    ["edge", "Edge profile", "", "select", "nose", "patch", [["nose", "Rounded nose (half-cylinder, undercut)"], ["step", "Step, top corner rounded"], ["wedge", "Wedge (thins out)"]]],
+    ["nose", "Nose radius / thickness (0.5 = half-cylinder)", "", "num", 0.5, "patch"],
+    ["noseTopW", "Nose upper surface rise width (0 = circular)", "nm", "num", 16, "patch"],
+    ["edgeW", "Step/wedge rounding width", "nm", "num", 4, "patch"],
+    ["patchSeed", "Grain pattern seed", "", "int", 1, "patch"],
+  ] },
+  { title: "Particle arrangement", presets: [
+      ["Non-touching", "Cores spread out with gaps between all of them (weak repulsion, larger field)", { boxX: 5500, boxY: 4000, attrRange: 60, attrStrength: -1, compact: 0, gather: 0, aggSteps: 3000 }],
+      ["Small close-packed clusters", "Many compact clusters of a few cores, some single cores", { boxX: 5500, boxY: 4000, attrRange: 50, attrStrength: 1.5, compact: 1.5, gather: 0, aggSteps: 3000 }],
+      ["Large close-packed clusters", "A few large compact islands of 10 to 40 cores", { boxX: 5500, boxY: 4000, attrRange: 150, attrStrength: 2, compact: 0.8, gather: 0, aggSteps: 10000 }],
+      ["Single close-packed monolayer", "All cores gathered into one compact island", { boxX: 4000, boxY: 3500, attrRange: 60, attrStrength: 1, compact: 0.5, gather: 1, aggSteps: 8000 }],
+    ], fields: [
+    ["boxX", "Field width", "nm", "num", 5500, "gen"],
+    ["boxY", "Field height", "nm", "num", 4000, "gen"],
+    ["attrRange", "Attraction range (clustering)", "nm", "num", 50, "gen"],
+    ["attrStrength", "Attraction strength (clustering)", "", "num", 1.5, "gen"],
+    ["compact", "Cluster compaction (capillary pull)", "nm/step", "num", 1.5, "gen"],
+    ["gather", "Drift to the field centre (drying front)", "nm/step", "num", 0, "gen"],
+    ["aggSteps", "Aggregation steps", "", "int", 3000, "gen"],
+    ["seed", "Random seed", "", "int", 20261202, "gen"],
+  ] },
+  { title: "Materials", fields: [
+    ["patchMat", "Patch metal", "", "select", "Ag", "sim", [["Ag", "Silver"], ["Au", "Gold"]]],
+    ["rhoParticle", "Core density (Stöber silica)", "g/cm³", "num", 1.98, "sim"],
+    ["rhoPatch", "Patch density", "g/cm³", "num", 10.49, "sim"],
+    ["oxide", "Native oxide thickness", "nm", "num", 2, "spec"],
+    ["rhoOxide", "Native oxide density", "g/cm³", "num", 2.2, "sim"],
+    ["rhoSubstrate", "Silicon density", "g/cm³", "num", 2.33, "sim"],
+    ["lamP", "SE escape depth, silica core", "nm", "num", 8, "sim"],
+    ["lamM", "SE escape depth, patch metal", "nm", "num", 1, "sim"],
+    ["lamO", "SE escape depth, oxide", "nm", "num", 8, "sim"],
+    ["lamS", "SE escape depth, silicon", "nm", "num", 2.5, "sim"],
+  ] },
+  { title: "Beam and scan", fields: [
+    ["kV", "Accelerating voltage", "kV", "num", 10, "sim"],
+    ["fwhm", "Probe size (FWHM)", "nm", "num", 1.3, "sim"],
+    ["alpha", "Convergence semi-angle", "mrad", "num", 16.8, "sim"],
+    ["focus", "Focus height above wafer", "nm", "num", 190, "sim"],
+    ["probeEff", "Effective probe size (blur ≥ FWHM, instant)", "nm", "num", 1.3, "post"],
+    ["x0", "Scan area left edge x", "nm", "num", 887.5, "sim", null, { hidden: true }],
+    ["y0", "Scan area top edge y", "nm", "num", 2110, "sim", null, { hidden: true }],
+    ["px", "Pixel size", "nm", "num", 3.9, "sim", null, { hidden: true }],
+    ["nx", "Image width", "px", "int", 1025, "sim", null, { hidden: true }],
+    ["ny", "Image height", "px", "int", 820, "sim", null, { hidden: true }],
+    ["Ntr", "Trajectories per pixel", "", "int", 30, "sim", null, { hidden: true }],
+    ["collK", "Collection rays per surface point", "", "int", 64, "sim", null, { hidden: true }],
+    ["mcSeed", "Monte Carlo seed", "", "int", 12, "sim", null, { hidden: true }],
+  ] },
+  { title: "Dose and display", note: "Changes apply instantly, without a new run", noteClass: "instant", fields: [
+    ["detector", "Show", "", "select", "inlens", "post", [["inlens", "In-lens SE"], ["bse", "Backscattered electrons"], ["class", "Ground truth (material)"], ["height", "Ground truth (height)"]], { hidden: true }],
+    ["current", "Beam current", "pA", "num", 100, "post"],
+    ["dwell", "Dwell time", "µs", "num", 10, "post"],
+    ["dqeSE", "SE detection efficiency", "", "num", 0.25, "post"],
+    ["dqeBSE", "BSE detection efficiency", "", "num", 0.35, "post"],
+    ["noise", "Shot noise", "", "check", true, "post"],
+    ["noiseSeed", "Noise seed", "", "int", 1, "post"],
+    ["se2Smooth", "SE2 smoothing (variance reduction)", "nm", "num", 4, "post"],
+    ["lo", "Black level percentile", "%", "num", 0.5, "post"],
+    ["hi", "White level percentile", "%", "num", 99.7, "post"],
+  ] },
+  { title: "SE yields", note: "Changes apply instantly, without a new run", noteClass: "instant", fields: [
+    ["yMode", "Yield source", "", "select", "universal", "post", [["universal", "Universal curve from δmax, Emax"], ["manual", "Enter yields directly"]]],
+    ["dmP", "Silica δmax", "", "num", 3.1, "post"], ["EmP", "Silica Emax", "keV", "num", 0.39, "post"],
+    ["dmM", "Patch metal δmax", "", "num", 1.43, "post"], ["EmM", "Patch metal Emax", "keV", "num", 0.60, "post"],
+    ["dmO", "Oxide δmax", "", "num", 3.1, "post"], ["EmO", "Oxide Emax", "keV", "num", 0.39, "post"],
+    ["dmS", "Silicon δmax", "", "num", 0.89, "post"], ["EmS", "Silicon Emax", "keV", "num", 0.45, "post"],
+    ["yP", "Silica yield (manual)", "", "num", 0.45, "post"], ["yM", "Patch yield (manual)", "", "num", 0.28, "post"],
+    ["yO", "Oxide yield (manual)", "", "num", 0.45, "post"], ["yS", "Silicon yield (manual)", "", "num", 0.14, "post"],
+  ] },
+  { title: "Charging", note: "Changes apply instantly, without a new run", noteClass: "instant", fields: [
+    ["V", "Particle potential (positive)", "V", "num", 1.5, "post"],
+    ["chiP", "Silica electron affinity", "eV", "num", 0.9, "post"],
+    ["phiM", "Patch metal work function", "eV", "num", 4.26, "post"],
+  ] },
+];
+const FIELDS = {};
+for (const s of SCHEMA) for (const f of s.fields) FIELDS[f[0]] = { key: f[0], label: f[1], unit: f[2], type: f[3], def: f[4], kind: f[5], opts: f[6], hidden: !!(f[7] && f[7].hidden) };
+// arrow-key / wheel steps for fields that are nice to scrub
+const STEP = { compact: 0.1, gather: 0.1, attrStrength: 0.1, spacing: 1, hMin: 0.5, bumpA: 0.5, bumpSd: 0.25, bumpSig: 0.5, lobeR: 1, lobeSd: 0.05, soft: 0.5, inner: 1, nose: 0.05, noseTopW: 1, edgeW: 0.5, D: 5, cov: 0.01, Tc: 1, px: 0.1, V: 0.1, current: 10, dwell: 1, lo: 0.1, hi: 0.1, probeEff: 0.1, se2Smooth: 0.5 };
+const HELP = {
+  N: "Number of silica cores scattered on the wafer. Changing the number, size or arrangement of the cores, or the fraction with a patch or the patch-size spread, builds a new random specimen; Restore defaults brings back the default one.",
+  D: "Mean core diameter.",
+  Dsd: "Core-to-core scatter of the diameter, in percent of the mean.",
+  fracPatched: "Fraction of the cores that carry a metal patch (the rest are bare silica).",
+  covSd: "Core-to-core scatter of the patch size, in percent. The mean size is set under Patch geometry.",
+  boxX: "Width of the area on the wafer where the cores start before they cluster.",
+  boxY: "Height of the area on the wafer where the cores start before they cluster.",
+  attrRange: "Range of the attraction between cores while the specimen dries. Longer range gives larger, more compact islands.",
+  attrStrength: "Strength of the attraction between cores. 0 gives cores scattered at random; larger values give islands. Negative values make the cores repel each other within the attraction range, so they stay apart.",
+  compact: "Pull of every core towards the centre of the cluster it touches, like the capillary forces in a drying film. Turns loose, branched clusters into compact close-packed ones. 0 = off.",
+  gather: "Drift of all cores towards the middle of the field, like a receding drying front. Gathers the cores into one island. 0 = off.",
+  aggSteps: "Number of simulated drying steps. More steps let the clusters grow and compact further.",
+  seed: "Random seed for the core positions, sizes and patch orientations. Change it for a different specimen with the same statistics.",
+  sizeMode: "How the patch size is set: as a fraction of the core surface (patches scale with the core), or as a diameter in nm (the same patch size on every core, whatever its diameter).",
+  patchD: "Straight-line distance across the patch from rim to rim, in nm (used when the patch size is given as a diameter). At most the core diameter (a hemisphere).",
+  cov: "Used when the patch size is given as a fraction. Fraction of each core's surface covered by its patch. The 100 cores keep their small individual differences around this mean value. Neighbours move apart if the patches grow into each other.",
+  Tc: "Thickness of the patch at its centre, in nm, the same for every core whatever its size. The patch is a lens: thickest in the middle, thinning towards the rim.",
+  oxide: "Thickness of the native SiO₂ layer on the silicon wafer.",
+  spacing: "Minimum distance between grain centres. Each grain gives one bump on the patch surface and, at the rim, one lobe of the outline.",
+  hMin: "Thickness of the continuous film under the grains, where the lens itself is thinner (near the rim).",
+  bumpA: "Mean height of the rounded bump on each grain, added on top of the film.",
+  bumpSd: "Grain-to-grain scatter (1σ) of the bump height.",
+  bumpSig: "Width (Gaussian σ) of each grain bump. The plan view shows its FWHM.",
+  lobeR: "Each rim grain adds a rounded lobe of this radius to the patch outline. The plan view shows one lobe.",
+  lobeSd: "Relative scatter of the lobe radius, which makes the outline irregular.",
+  soft: "How smoothly neighbouring lobes merge. Small values give a scalloped outline.",
+  inner: "Distance inside the nominal rim within which the film is always continuous (no gaps between lobes).",
+  edge: "Shape of the film where it ends, seen in the cross section: rounded nose with a slight undercut, step with a rounded top corner, or wedge.",
+  nose: "Nose radius as a fraction of the film thickness. 0.5 is a full half-cylinder with an undercut below it.",
+  noseTopW: "The top surface climbs from the nose to the full film thickness over this distance. 0 gives a purely circular nose.",
+  edgeW: "Rounding width for the step and wedge profiles (not used for the nose).",
+  patchSeed: "Seed of the random grain pattern. Change it for a new arrangement of grains.",
+  patchMat: "Metal of the patches. Sets the atomic number and mass used for scattering and energy loss.",
+  rhoParticle: "Density of the silica cores. Stöber silica is porous and lighter than fused silica (2.2 g/cm³).",
+  rhoPatch: "Density of the patch metal (Ag 10.49, Au 19.3 g/cm³).",
+  rhoOxide: "Density of the native oxide on the wafer.",
+  rhoSubstrate: "Density of the silicon wafer.",
+  lamP: "Mean free path for secondary electrons to escape from silica. Larger values make the cores brighter at edges and thin regions.",
+  lamM: "Mean free path for secondary electrons to escape from the patch metal (about 1 nm for Ag).",
+  lamO: "Mean free path for secondary electrons to escape from the native oxide.",
+  lamS: "Mean free path for secondary electrons to escape from silicon.",
+  kV: "Accelerating voltage (landing energy) of the primary electrons.",
+  fwhm: "Size of the focused probe (full width at half maximum) at the focus height. Used in the Monte Carlo run.",
+  alpha: "Convergence semi-angle of the probe. Larger angles give a shorter depth of field.",
+  focus: "Height above the wafer where the probe is focused. A core top is about 2R + patch above the wafer.",
+  collK: "Rays used to test whether a surface point can be seen by the in-lens detector. More rays = smoother shadowing, slower set-up.",
+  mcSeed: "Seed of the Monte Carlo random numbers.",
+  current: "Beam current. With the dwell time this sets the number of primary electrons per pixel and so the shot noise.",
+  dwell: "Time the beam stays on each pixel.",
+  dqeSE: "Fraction of escaping secondary electrons that the in-lens detector actually counts.",
+  dqeBSE: "Fraction of backscattered electrons that the BSE detector counts.",
+  noise: "Add Poisson shot noise for the set dose. Switch off to see the expected (noise-free) signal.",
+  noiseSeed: "Seed of the shot noise. Change it for a new noise realisation of the same image.",
+  probeEff: "Extra blur applied after the run, for a probe larger than the simulated FWHM (vibration, astigmatism). Values below the simulated FWHM do nothing.",
+  se2Smooth: "Smoothing of the SE2 part only (electrons made deep inside), which is spread out anyway. Reduces Monte Carlo noise without blurring edges.",
+  lo: "Signal percentile shown as black.",
+  hi: "Signal percentile shown as white.",
+  yMode: "Take the SE yields from the universal yield curve with δmax and Emax per material, or enter the yields at this voltage directly.",
+  dmP: "Maximum SE yield of silica (quartz ~3.1, Barnard et al. 1997).", EmP: "Primary energy of maximum yield for silica.",
+  dmM: "Maximum SE yield of the patch metal (Ag 1.43, Lin and Joy 2005).", EmM: "Primary energy of maximum yield for the patch metal.",
+  dmO: "Maximum SE yield of the native oxide.", EmO: "Primary energy of maximum yield for the oxide.",
+  dmS: "Maximum SE yield of silicon (0.89, Lin and Joy 2005).", EmS: "Primary energy of maximum yield for silicon.",
+  yP: "SE yield of flat silica at this voltage (manual mode).", yM: "SE yield of the flat patch metal (manual mode).", yO: "SE yield of the flat oxide (manual mode).", yS: "SE yield of flat silicon (manual mode).",
+  V: "Positive charging potential of the silica cores. It pulls back the slowest secondary electrons (Chung–Everhart energy spectrum). The wafer is grounded.",
+  chiP: "Electron affinity of silica: the barrier SEs overcome at the silica surface, used for the charging correction.",
+  phiM: "Work function of the patch metal, used for the charging correction.",
+};
+const RES = { FINE: { NT: 256, NPH: 1024 }, MID: { NT: 128, NPH: 512 }, COARSE: { NT: 64, NPH: 256 } };
+const $ = (id) => document.getElementById(id);
+const S = {};
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function fmt(v) { return Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2); }
+function fmtT(s) { if (!isFinite(s)) return "–"; if (s < 90) return s.toFixed(0) + " s"; if (s < 5400) return (s / 60).toFixed(1) + " min"; return (s / 3600).toFixed(1) + " h"; }
+function fmtBig(n) { return n >= 1e9 ? (n / 1e9).toFixed(1) + " G" : n >= 1e6 ? (n / 1e6).toFixed(1) + " M" : n >= 1e3 ? (n / 1e3).toFixed(0) + " k" : String(n); }
+function niceLen(target) { const c = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000]; let b = c[0]; for (const v of c) if (v <= target) b = v; return b; }
+function lenTxt(nm) { return nm >= 1000 ? nm / 1000 + " µm" : nm + " nm"; }
+let ACC = "#3987e5";
+function readTheme() { ACC = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#3987e5"; }
+
+// ============================================================================ controls
+let focusKey = null;
+function buildControls() {
+  const box = $("controls");
+  box.insertAdjacentHTML("beforeend", '<div class="chips"><button class="btn sm" type="button" id="bRestore" title="Back to the default specimen (100 cores) and the default settings. Rotated or dilated cores and all changed settings are reset.">Restore defaults</button></div>');
+  box.insertAdjacentHTML("beforeend", "<h2>Settings</h2>");
+  SCHEMA.forEach((sec) => {
+    const d = document.createElement("details"); d.id = "sec_" + sec.title.replace(/\W+/g, "");
+    d.innerHTML = `<summary><span>${sec.title}</span>${sec.note ? `<span class="snote ${sec.noteClass || ""}">${sec.note}</span>` : ""}</summary>`;
+    if (sec.presets) {
+      const pr = document.createElement("div"); pr.className = "presets";
+      pr.innerHTML = '<span class="plab">Presets</span>';
+      for (const [name, tip, vals] of sec.presets) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = name; b.title = tip; b.dataset.vals = JSON.stringify(vals);
+        b.onclick = () => applyPreset(vals); pr.appendChild(b);
+      }
+      d.appendChild(pr);
+    }
+    const g = document.createElement("div"); g.className = "grid";
+    for (const f of sec.fields) {
+      const F = FIELDS[f[0]]; if (F.hidden) continue;
+      const id = "f_" + F.key;
+      const lab = document.createElement("label"); lab.htmlFor = id; lab.innerHTML = F.label + (F.unit ? ` <span class="u">(${F.unit})</span>` : "");
+      const inp = makeInput(F); inp.id = id;
+      { const h = helpText(F.key); lab.title = h; inp.title = h; }
+      g.appendChild(lab); g.appendChild(inp);
+    }
+    d.appendChild(g); box.appendChild(d);
+  });
+  box.insertAdjacentHTML("beforeend", '<p class="note">Changes to Dose and display, SE yields and Charging apply to the image instantly. Other changes need “Simulate image”.</p>');
+  // detector select lives in the image strip
+  const det = $("f_detector"); for (const [v, t] of FIELDS.detector.opts) { const o = document.createElement("option"); o.value = v; o.textContent = t; det.appendChild(o); }
+  det.addEventListener("change", () => onChange(FIELDS.detector));
+}
+function makeInput(F) {
+  let inp;
+  if (F.type === "select") { inp = document.createElement("select"); for (const [v, t] of F.opts) { const o = document.createElement("option"); o.value = v; o.textContent = t; inp.appendChild(o); } }
+  else { inp = document.createElement("input"); if (F.type === "check") inp.type = "checkbox"; else { inp.type = "number"; inp.step = F.type === "int" ? "1" : (STEP[F.key] || "any"); inp.inputMode = "decimal"; } }
+  inp.addEventListener("change", () => onChange(F));
+  const live = F.kind === "patch" || ["cov", "Tc", "patchD"].includes(F.key);
+  if (live) {
+    inp.addEventListener("input", () => { const v = readField(F); if (v !== S[F.key]) { S[F.key] = v; requestDemo(); syncPatchSize(); } });
+    inp.addEventListener("focus", () => setFocusKey(F.key));
+  }
+  return inp;
+}
+// patch size: the field not in use is greyed out and shows the equivalent value for the mean core
+function syncPatchSize() {
+  // edge profile: grey out the shape settings that do not apply
+  const nose = S.edge === "nose";
+  for (const [k, off] of [["nose", !nose], ["noseTopW", !nose], ["edgeW", nose]]) { const el = $("f_" + k); if (el) { el.disabled = off; const l = document.querySelector(`label[for="f_${k}"]`); if (l) l.classList.toggle("off", off); } }
+  const c = $("f_cov"), d = $("f_patchD"); if (!c || !d) return;
+  const R = meanCoreR(), diam = S.sizeMode === "diam";
+  c.disabled = diam; d.disabled = !diam; for (const [el, off] of [[c, diam], [d, !diam]]) { const l = document.querySelector(`label[for="${el.id}"]`); if (l) l.classList.toggle("off", off); }
+  if (diam) { const a = Math.min(1, S.patchD / 2 / R); c.value = ((1 - Math.sqrt(1 - a * a)) / 2).toFixed(3); }
+  else { const ct = 1 - 2 * clamp(S.cov, 0, 1); d.value = (2 * R * Math.sqrt(Math.max(0, 1 - ct * ct))).toFixed(0); }
+}
+function defaultText(k) {
+  const F = FIELDS[k]; if (!F) return "";
+  const v = F.type === "select" ? ((F.opts || []).find((o) => o[0] === F.def) || [F.def, F.def])[1] : F.type === "check" ? (F.def ? "on" : "off") : String(F.def);
+  return "Default: " + v + (F.unit && F.type !== "select" && F.type !== "check" ? " " + F.unit : "");
+}
+function helpText(k) { const h = HELP[k] || ""; return (h ? h + "\n" : "") + defaultText(k); }
+function applyPreset(vals) {
+  const keys = Object.keys(vals); for (const k of keys) setField(k, vals[k]);
+  persist(); afterChange(keys); syncPresets();
+}
+// highlight the preset that matches the current settings
+function syncPresets() { document.querySelectorAll(".presets .chip").forEach((b) => { const v = JSON.parse(b.dataset.vals); b.setAttribute("aria-pressed", String(Object.keys(v).every((k) => S[k] === v[k]))); }); }
+function setField(k, v) { const F = FIELDS[k], el = $("f_" + k); S[k] = v; if (!el) return; if (F.type === "check") el.checked = !!v; else el.value = v; }
+function readField(F) { const el = $("f_" + F.key); if (F.type === "check") return el.checked; if (F.type === "select") return el.value; const v = parseFloat(el.value); return F.type === "int" ? Math.round(isFinite(v) ? v : F.def) : (isFinite(v) ? v : F.def); }
+function persist() { try { localStorage.setItem("pps_settings", JSON.stringify({ ...S, _v: 4 })); } catch (e) {} }
+function onChange(F) {
+  const old = S[F.key]; S[F.key] = readField(F);
+  if (F.key === "sizeMode") {   // switching keeps the patch size: take over the equivalent value
+    const R = meanCoreR();
+    if (S.sizeMode === "diam") { const ct = 1 - 2 * clamp(S.cov, 0, 1); setField("patchD", Math.round(2 * R * Math.sqrt(Math.max(0, 1 - ct * ct)))); }
+    else { const a = Math.min(1, S.patchD / 2 / R); setField("cov", +((1 - Math.sqrt(1 - a * a)) / 2).toFixed(3)); }
+  }
+  persist();
+  afterChange([F.key], old);
+}
+const ROI_KEYS = new Set(["x0", "y0", "px", "nx", "ny", "Ntr"]);
+function afterChange(keys) {
+  let spec = false, patch = false, post = false, sim = false, roi = false;
+  let gen = false;
+  for (const k of keys) { const F = FIELDS[k]; if (!F) continue; if (F.kind === "gen") gen = true; else if (F.kind === "spec") spec = true; else if (F.kind === "patch") patch = true; else if (F.kind === "post") post = true; else sim = true; if (ROI_KEYS.has(k)) roi = true; }
+  if (spec && specimen) { if (["cov", "Tc", "sizeMode", "patchD"].some((k) => keys.includes(k))) { rederive(); patchCache.clear(); } specimen.oxide = S.oxide; previewKey = ""; specV.changed(); schedulePreview(); }
+  if (patch) { patchCache.clear(); previewKey = ""; schedulePreview(); }
+  if (gen && !restoring) scheduleGenerate();
+  syncPatchSize(); syncPresets();
+  if (spec || patch) requestDemo();
+  if (spec || patch || sim) markStale();
+  if (post) { postProcess(); if (keys.includes("detector")) $("f_detector").value = S.detector; }
+  if (roi) { specV.changed(); updateHud(); }
+}
+function markStale() { if (result) { result.stale = true; updateStats(); updateExports(); } }
+
+// ============================================================================ workers
+const ENGINE = $("engineSrc").textContent;
+let pool = null, aux = null;
+function makeWorkers(n) {
+  const workers = [];
+  try { const url = URL.createObjectURL(new Blob([ENGINE], { type: "text/javascript" })); for (let i = 0; i < n; i++) workers.push(new Worker(url)); }
+  catch (e) { workers.length = 0; }
+  if (!workers.length) { const H = new Function(ENGINE.replace(/"use strict";/g, "") + "\nreturn HANDLERS;")(); workers.push({ inline: H, terminate() {} }); }
+  const P = { workers, pending: new Map(), seq: 1, inline: !!workers[0].inline };
+  workers.forEach((w) => {
+    if (w.inline) return;
+    w.onmessage = (e) => { const m = e.data, cb = P.pending.get(m.id); if (!cb) return; if ("progress" in m) { cb.progress && cb.progress(m.progress); return; } P.pending.delete(m.id); if (m.error) cb.reject(new Error(m.error)); else cb.resolve(m.result); };
+    w.onerror = (e) => { for (const [, cb] of P.pending) cb.reject(new Error(e.message || "worker error")); P.pending.clear(); };
+  });
+  return P;
+}
+function callP(P, wi, cmd, a, progress, transfer) {
+  const w = P.workers[wi];
+  if (w.inline) return new Promise((res, rej) => setTimeout(() => { try { res(w.inline[cmd](a, progress || (() => {})).result); } catch (e) { rej(e); } }, 0));
+  return new Promise((resolve, reject) => { const id = P.seq++; P.pending.set(id, { resolve, reject, progress }); w.postMessage({ id, cmd, a }, transfer || []); });
+}
+const call = (wi, cmd, a, progress, transfer) => callP(pool, wi, cmd, a, progress, transfer);
+function broadcast(cmd, a, n) { return Promise.all(pool.workers.slice(0, n || pool.workers.length).map((_, i) => call(i, cmd, a))); }
+// run jobs on the first nw workers with dynamic scheduling
+async function runJobs(jobs, cmd, onDone, cancellable = true, nw = pool.workers.length) {
+  let next = 0; const stop = () => cancellable && cancelled;
+  async function lane(wi) { while (next < jobs.length && !stop()) { const k = next++; const r = await call(wi, cmd, jobs[k]); if (stop()) return; onDone(k, r); } }
+  await Promise.all(Array.from({ length: Math.min(nw, pool.workers.length) }, (_, i) => lane(i)));
+}
+let cancelled = false, running = false;
+function nThreads() { return Math.max(1, Math.min(16, (navigator.hardwareConcurrency || 4) - 1)); }
+function startPool() { pool = makeWorkers(nThreads()); }
+function resetPool() { if (pool) for (const w of pool.workers) w.terminate(); startPool(); worldKey = ""; previewKey = ""; }
+
+// ============================================================================ specimen
+// The specimen is a layout (core positions, radii, patch axes, each core's own coverage) plus the patch geometry
+// from the current coverage and centre thickness. Edits (rotate, dilate) change the layout.
+let specimen = null, buildTimer = 0, building = null, pendingFitRoi = false, undoStack = [];
+const patchCache = new Map();
+const ENG = new Function(ENGINE.replace(/"use strict";/g, "") + "\nreturn { supportFn, restHeight, relax, lensGeom };")();
+function patchParams() { const o = {}; for (const k in FIELDS) if (FIELDS[k].kind === "patch") o[k] = S[k]; return o; }
+function patchKey() { return JSON.stringify(patchParams()) + "|" + S.sizeMode + S.cov + "|" + S.patchD + "|" + S.Tc + "|" + (specimen ? specimen.key : ""); }
+function parseParticlesText(t) {
+  t = t.trim();
+  if (t[0] === "{" || t[0] === "[") {
+    const j = JSON.parse(t), arr = Array.isArray(j) ? j : (j.layout || j.particles);
+    return arr.map((p) => ({ x: +p.x, y: +p.y, z: +p.z, R: +p.R, pat: p.pat || p.patched ? 1 : 0, e: p.e || p.e3 || [0, 0, 1], s: +p.s || 0, R2: +p.R2 || 0, ct: p.ct != null ? +p.ct : (p.cov0 != null ? 1 - 2 * p.cov0 : p.cover != null ? 1 - 2 * p.cover : 1) }));
+  }
+  const L = t.split(/\r?\n/).slice(1).map((l) => l.trim().split(/\s+/).map(Number)).filter((v) => v.length >= 11);
+  return L.map((v) => ({ x: v[0], y: v[1], z: v[2], R: v[3], pat: v[4] ? 1 : 0, e: [v[5], v[6], v[7]], s: v[8], R2: v[9], ct: v[10] }));
+}
+function toLayout(P) { return P.map((p) => ({ x: p.x, y: p.y, R: p.R, pat: p.pat, e: [...p.e], cov0: p.pat ? (1 - p.ct) / 2 : 0, ver: p.ver || 0 })); }
+// patch geometry from the coverage and thickness settings; overlaps relaxed (fixed = index kept in place, -1 none)
+function derive(layout, fixed = -1) {
+  const pats = layout.filter((q) => q.pat), mean0 = pats.reduce((a, q) => a + q.cov0, 0) / Math.max(1, pats.length) || 0.25;
+  const P = layout.map((q) => {
+    const p = { x: q.x, y: q.y, R: q.R, pat: q.pat, e: [...q.e], s: 0, R2: 0, ct: 1, ver: q.ver || 0 };
+    if (q.pat) { const cov = coverageFor(q.R, q.cov0 / mean0), g = ENG.lensGeom(q.R, cov, S.Tc); p.s = g.s; p.R2 = g.R2; p.ct = g.ct; }
+    return p;
+  });
+  ENG.relax(P, P.map(ENG.supportFn), 800, fixed);
+  for (const p of P) p.z = ENG.restHeight(p);
+  return P;
+}
+// coverage of one core: rel = this core's own coverage relative to the specimen mean (keeps the natural scatter)
+function coverageFor(R, rel) {
+  if (S.sizeMode === "diam") { const a = Math.min(0.999, S.patchD / 2 * Math.sqrt(rel) / R); return clamp((1 - Math.sqrt(1 - a * a)) / 2, 0.005, 0.5); }
+  return clamp(S.cov * rel, 0.02, 0.48);
+}
+function meanCoreR() { if (!specimen) return 125; const P = specimen.P; return P.reduce((a, p) => a + p.R, 0) / P.length; }
+function setSpecimen(layout, key, src) {
+  const prevRev = specimen ? specimen.rev : 0;
+  specimen = { layout, key, src, rev: prevRev + 1, P: derive(layout), oxide: S.oxide };
+  return specimen;
+}
+function rederive(fixed = -1) { if (!specimen) return; specimen.P = derive(specimen.layout, fixed); specimen.rev++; }
+function storeSpecimen() { try { if (specimen && specimen.src !== "default") localStorage.setItem("pps_specimen", JSON.stringify({ key: specimen.key, src: specimen.src, layout: specimen.layout })); else localStorage.removeItem("pps_specimen"); } catch (e) {} }
+function defaultLayout() { return toLayout(parseParticlesText($("defaultSrc").textContent)); }
+// new random specimen from the arrangement settings (drying-like aggregation in a worker)
+let genTimer = 0, genSerial = 0, restoring = false;
+function scheduleGenerate() { clearTimeout(genTimer); genTimer = setTimeout(generateSpecimen, 400); }
+async function generateSpecimen() {
+  const sp = { mode: "aggregate" }; for (const k in FIELDS) if (FIELDS[k].kind === "gen") sp[k] = S[k];
+  sp.cov = S.sizeMode === "diam" ? 0.25 : S.cov; sp.Tc = S.Tc;
+  const my = ++genSerial; setStage("Building a new specimen", 0);
+  try {
+    const P = await callP(aux, 0, "particles", { sp }, (f) => { if (my === genSerial) setStage("Building a new specimen", f); });
+    if (my !== genSerial) return;
+    rot = null; sel = -1; undoStack = [];
+    setSpecimen(toLayout(P), "gen:" + JSON.stringify(sp), "generated"); patchCache.clear(); specFitted = false; storeSpecimen(); markStale(); specimenReady(); fitScanToSpecimen();
+  } catch (e) { showError(e); }
+}
+function scheduleBuild() { clearTimeout(buildTimer); buildTimer = setTimeout(() => ensureSpecimen().catch(showError), 50); }
+async function ensureSpecimen() {
+  if (specimen) return specimen;
+  let st = null; try { st = JSON.parse(localStorage.getItem("pps_specimen") || "null"); } catch (e) {}
+  if (st && st.layout) setSpecimen(st.layout, st.key, st.src); else setSpecimen(defaultLayout(), "default", "default");
+  specimenReady();
+  return specimen;
+}
+function specimenReady() {
+  syncPatchSize();
+  const P = specimen.P;
+  setStage(`Specimen: ${P.length} cores, ${P.filter((p) => p.pat).length} with a patch` + (specimen.src === "default" ? "" : (specimen.src === "generated" ? " (new random specimen; Restore defaults returns to the default one)" : " (edited or loaded; Restore defaults returns to the default specimen)")), 1);
+  if (pendingFitRoi) { pendingFitRoi = false; fitRoi(); } else if (!specFitted) fitSpecimen();
+  previewKey = ""; specV.changed(); updateHud(); schedulePreview(); updateEditUI(); requestDemo();
+}
+// patch height maps through the shared cache
+async function getPatches(items, prog, cancellable) {
+  const P = specimen.P, pp = patchParams(), pk = patchKey();
+  const ck = (it) => pk + "|" + it.i + "|" + (P[it.i].ver || 0) + "|" + it.res.NT;
+  const seen = new Set(), need = [];
+  for (const it of items) { const k = ck(it); if (!patchCache.has(k) && !seen.has(k)) { seen.add(k); need.push(it); } }
+  if (need.length) {
+    const per = Math.max(1, Math.ceil(need.length / (pool.workers.length * 3))), jobs = [];
+    for (let k = 0; k < need.length; k += per) jobs.push({ P, list: need.slice(k, k + per).map(({ i, res }) => ({ i, res })), pp, seed: S.patchSeed });
+    let done = 0;
+    await runJobs(jobs, "patches", (k, r) => { for (const it of jobs[k].list) patchCache.set(ck(it), r[it.i]); done += jobs[k].list.length; prog && prog(done, need.length); }, cancellable);
+  }
+  const out = P.map(() => null); for (const it of items) out[it.i] = patchCache.get(ck(it)) || null; return out;
+}
+
+// ============================================================================ generic zoom / pan view
+let spaceDown = false, overStage = false;
+const typing = (t) => t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA");
+addEventListener("keydown", (e) => { if (e.code === "Space" && !typing(e.target) && overStage) { e.preventDefault(); if (!spaceDown) { spaceDown = true; document.body.classList.add("space"); } } });
+addEventListener("keyup", (e) => { if (e.code === "Space") { if (spaceDown && overStage) e.preventDefault(); spaceDown = false; document.body.classList.remove("space"); } });
+addEventListener("blur", () => { spaceDown = false; document.body.classList.remove("space"); });
+class View {
+  constructor(canvas, o) {
+    this.c = canvas; this.host = canvas.parentElement; this.o = o; this.k = 1; this.cx = 0; this.cy = 0; this.fy = o.flipY ? -1 : 1;
+    this.W = 1; this.H = 1; this.dpr = 1; this.pan = null; this.drag = null; this.raf = 0; this.needFit = true;
+    new ResizeObserver(() => this.resize()).observe(this.host);
+    this.host.addEventListener("pointerenter", () => { overStage = true; });
+    this.host.addEventListener("pointerleave", () => { overStage = false; });
+    const pos = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault(); const [sx, sy] = pos(e), [wx, wy] = this.toWorld(sx, sy);
+      const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0018));
+      this.k = clamp(this.k * f, o.minK || 1e-4, o.maxK || 1e4);
+      this.cx = wx - (sx - this.W / 2) / this.k; this.cy = wy - this.fy * (sy - this.H / 2) / this.k; this.changed();
+    }, { passive: false });
+    canvas.addEventListener("pointerdown", (e) => {
+      const [sx, sy] = pos(e);
+      if (spaceDown || e.button === 1) { e.preventDefault(); this.pan = { sx, sy, cx: this.cx, cy: this.cy }; canvas.setPointerCapture(e.pointerId); this.host.classList.add("grabbing"); return; }
+      if (e.button !== 0 || !o.down) return;
+      const h = o.down(...this.toWorld(sx, sy), sx, sy, e); if (h) { this.drag = h; canvas.setPointerCapture(e.pointerId); }
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      const [sx, sy] = pos(e);
+      if (this.pan) { this.cx = this.pan.cx - (sx - this.pan.sx) / this.k; this.cy = this.pan.cy - this.fy * (sy - this.pan.sy) / this.k; this.changed(); return; }
+      if (this.drag) { this.drag.move(...this.toWorld(sx, sy), sx, sy); return; }
+      if (o.hover) o.hover(...this.toWorld(sx, sy), sx, sy);
+    });
+    const end = () => { if (this.pan) { this.pan = null; this.host.classList.remove("grabbing"); } if (this.drag) { const d = this.drag; this.drag = null; d.up && d.up(); } };
+    canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
+    canvas.addEventListener("dblclick", (e) => { const [sx, sy] = pos(e); o.dbl && o.dbl(...this.toWorld(sx, sy), sx, sy); });
+    canvas.addEventListener("auxclick", (e) => { if (e.button === 1) e.preventDefault(); });
+  }
+  resize() {
+    const r = this.host.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
+    const oldW = this.W, oldH = this.H;
+    this.W = r.width; this.H = r.height; this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.c.width = Math.round(this.W * this.dpr); this.c.height = Math.round(this.H * this.dpr);
+    if (this.needFit && this.o.fit) { this.needFit = false; this.o.fit(this); } else if (oldW <= 1) this.changed(); else this.changed();
+    void oldH;
+  }
+  ready() { return this.W > 2 && this.H > 2 && !this.needFit; }
+  toScreen(x, y) { return [(x - this.cx) * this.k + this.W / 2, this.fy * (y - this.cy) * this.k + this.H / 2]; }
+  toWorld(sx, sy) { return [(sx - this.W / 2) / this.k + this.cx, this.fy * (sy - this.H / 2) / this.k + this.cy]; }
+  fitRect(x0, y0, x1, y1, pad = 0.05) {
+    if (this.W <= 2) { this.needFit = true; return; }
+    this.k = Math.min(this.W / Math.max(x1 - x0, 1e-9), this.H / Math.max(y1 - y0, 1e-9)) * (1 - 2 * pad); this.cx = (x0 + x1) / 2; this.cy = (y0 + y1) / 2; this.changed();
+  }
+  changed() {
+    if (this.raf) return;
+    this.raf = requestAnimationFrame(() => { this.raf = 0; if (this.W <= 2) return; const g = this.c.getContext("2d"); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.o.draw(g, this); this.o.onView && this.o.onView(this); });
+  }
+}
+function scaleBar(g, v, nmPerUnit, x, y) {
+  const L = niceLen(110 / (v.k / nmPerUnit) ), Ls = L / nmPerUnit * v.k;
+  g.fillStyle = "rgba(10,10,9,.72)"; g.fillRect(x - 8, y - 22, Ls + 16, 32);
+  g.fillStyle = "#f0efec"; g.fillRect(x, y, Ls, 4); g.font = "12px " + getComputedStyle(document.documentElement).getPropertyValue("--f-mono"); g.textAlign = "center"; g.fillText(lenTxt(L), x + Ls / 2, y - 6); g.textAlign = "left";
+}
+
+// ============================================================================ tab 01: specimen preview + scan area
+let specFitted = false, sel = -1, rot = null, verCounter = 1000;
+const specV = new View($("specCanvas"), { flipY: true, draw: drawSpec, down: specDown, dbl: specDbl, hover: specHover, onView: () => schedulePreview(), fit: () => { if (pendingFitRoi && specimen) { pendingFitRoi = false; fitRoi(); } else fitSpecimen(); } });
+function specBounds() {
+  const P = specimen ? specimen.P : []; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of P) { x0 = Math.min(x0, p.x - p.R); x1 = Math.max(x1, p.x + p.R); y0 = Math.min(y0, p.y - p.R); y1 = Math.max(y1, p.y + p.R); }
+  if (!isFinite(x0)) return { x0: 0, y0: 0, x1: 4000, y1: 3000 };
+  return { x0, y0, x1, y1 };
+}
+function roiRect() { return { x0: S.x0, x1: S.x0 + S.nx * S.px, y1: S.y0, y0: S.y0 - S.ny * S.px }; }
+function fitSpecimen() { if (!specV.W || specV.W <= 2) { specV.needFit = true; return; } const b = specBounds(), r = roiRect(); specV.fitRect(Math.min(b.x0, r.x0) - 60, Math.min(b.y0, r.y0) - 60, Math.max(b.x1, r.x1) + 60, Math.max(b.y1, r.y1) + 60, 0.02); specFitted = true; }
+function fitRoi() { if (specV.W <= 2) { specV.needFit = true; pendingFitRoi = true; return; } const r = roiRect(), m = 0.25 * Math.max(r.x1 - r.x0, r.y1 - r.y0); specV.fitRect(r.x0 - m, r.y0 - m, r.x1 + m, r.y1 + m, 0); specFitted = true; }
+// quick per-pixel render of one core with its patch cap (used while rotating)
+function coreSprite(p, e, k) {
+  const n = Math.max(8, Math.min(700, Math.ceil(2 * p.R * k))), c = document.createElement("canvas"); c.width = c.height = n;
+  const g = c.getContext("2d"), id = g.createImageData(n, n), d = id.data;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) / n * 2 - 1, y = 1 - (j + 0.5) / n * 2, r2 = x * x + y * y; if (r2 > 1) continue;
+    const z = Math.sqrt(1 - r2), onPatch = p.pat && x * e[0] + y * e[1] + z * e[2] > p.ct;
+    const b = (onPatch ? 0.66 : 0.42) * (1 + 0.75 * (1 - z)), v = Math.round(255 * clamp(b, 0, 1)), q = 4 * (j * n + i);
+    d[q] = d[q + 1] = d[q + 2] = v; d[q + 3] = 255;
+  }
+  g.putImageData(id, 0, 0); return c;
+}
+function drawSpec(g, v) {
+  g.fillStyle = "#0a0a09"; g.fillRect(0, 0, v.W, v.H);
+  if (prev) {
+    const [sx, sy] = v.toScreen(prev.x0, prev.y1), sc = prev.px * v.k;
+    g.imageSmoothingEnabled = sc < 1.5; g.drawImage(prev.canvas, sx, sy, prev.w * sc, prev.h * sc);
+  } else if (specimen) {
+    for (const p of specimen.P) { const [sx, sy] = v.toScreen(p.x, p.y); g.beginPath(); g.arc(sx, sy, p.R * v.k, 0, 2 * Math.PI); g.fillStyle = "#4b4b47"; g.fill(); }
+  }
+  // scan area: dim outside, outline, corner handles
+  const r = roiRect(), [ax, ay] = v.toScreen(r.x0, r.y1), [bx, by] = v.toScreen(r.x1, r.y0);
+  g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.rect(0, 0, v.W, v.H); g.rect(ax, ay, bx - ax, by - ay); g.fill("evenodd");
+  // selected core (and its rotated version)
+  if (specimen && sel >= 0 && specimen.P[sel]) {
+    const p = specimen.P[sel], [cx, cy] = v.toScreen(p.x, p.y), rr = p.R * v.k;
+    if (rot) {
+      const spr = coreSprite(p, rot.e, v.k); g.imageSmoothingEnabled = true; g.drawImage(spr, cx - rr, cy - rr, 2 * rr, 2 * rr);
+      // patch axis
+      const tip = [cx + rot.e[0] * rr * 1.35, cy - rot.e[1] * rr * 1.35];
+      g.strokeStyle = ACC; g.lineWidth = 2; g.setLineDash(rot.e[2] >= 0 ? [] : [5, 4]); g.beginPath(); g.moveTo(cx, cy); g.lineTo(tip[0], tip[1]); g.stroke(); g.setLineDash([]);
+      g.fillStyle = ACC; g.beginPath(); g.arc(tip[0], tip[1], 4, 0, 2 * Math.PI); g.fill();
+    }
+    g.strokeStyle = ACC; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, rr + 3, 0, 2 * Math.PI); g.stroke();
+  }
+  g.strokeStyle = ACC; g.lineWidth = 1.5; g.strokeRect(ax, ay, bx - ax, by - ay);
+  g.fillStyle = ACC; for (const [hx, hy] of [[ax, ay], [bx, ay], [ax, by], [bx, by]]) g.fillRect(hx - 4.5, hy - 4.5, 9, 9);
+  g.font = "12px " + getComputedStyle(document.documentElement).getPropertyValue("--f-mono");
+  const lab = `scan area ${fmt(S.nx * S.px)} × ${fmt(S.ny * S.px)} nm`; g.fillStyle = "rgba(10,10,9,.72)"; const tw = g.measureText(lab).width; g.fillRect(ax, ay - 22, tw + 12, 19); g.fillStyle = "#f0efec"; g.fillText(lab, ax + 6, ay - 8);
+  scaleBar(g, v, 1, v.W - 150, v.H - 80);
+}
+function cornerHit(sx, sy) {
+  const r = roiRect(), C = [[r.x0, r.y1, r.x1, r.y0], [r.x1, r.y1, r.x0, r.y0], [r.x0, r.y0, r.x1, r.y1], [r.x1, r.y0, r.x0, r.y1]];
+  for (const c of C) { const [hx, hy] = specV.toScreen(c[0], c[1]); if (Math.abs(hx - sx) < 10 && Math.abs(hy - sy) < 10) return { anchor: [c[2], c[3]], nwse: (c[0] === r.x0) === (c[1] === r.y1) }; }
+  return null;
+}
+function insideRoi(x, y) { const r = roiRect(); return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1; }
+// the scan area keeps its pixel size while you draw it; the pixel size is chosen when you press Simulate image
+function setRoiFromCorners(a, b) {
+  const wN = Math.abs(b[0] - a[0]), hN = Math.abs(b[1] - a[1]); if (wN * specV.k < 6 || hN * specV.k < 6) return;
+  setField("nx", Math.max(8, Math.round(wN / S.px))); setField("ny", Math.max(8, Math.round(hN / S.px)));
+  setField("x0", +Math.min(a[0], b[0]).toFixed(1)); setField("y0", +Math.max(a[1], b[1]).toFixed(1));
+  specV.changed(); updateHud();
+}
+function roiDone() { persist(); markStale(); updateHud(); }
+function coreAt(wx, wy) { if (!specimen) return -1; let best = -1; specimen.P.forEach((p, i) => { if ((p.x - wx) ** 2 + (p.y - wy) ** 2 < p.R * p.R && (best < 0 || p.z > specimen.P[best].z)) best = i; }); return best; }
+function rotateBy(dxs, dys) {
+  const p = specimen.P[sel], d = Math.hypot(dxs, dys); if (d < 1e-6) return;
+  const ang = d / (p.R * specV.k), ax = [dys / d, dxs / d, 0];      // screen y points down: axis = (-dy_world, dx_world, 0)
+  const e = rot.e, c = Math.cos(ang), s1 = Math.sin(ang), dot = ax[0] * e[0] + ax[1] * e[1];
+  const cr = [ax[1] * e[2], -ax[0] * e[2], ax[0] * e[1] - ax[1] * e[0]];
+  let n = [0, 1, 2].map((j) => e[j] * c + cr[j] * s1 + ax[j] * dot * (1 - c)); const l = Math.hypot(...n); rot.e = n.map((v) => v / l);
+  showSelAngles(); specV.changed();
+}
+function specDown(wx, wy, sx, sy) {
+  if (rot) { let lx = sx, ly = sy; return { move: (x, y, sx2, sy2) => { rotateBy(sx2 - lx, sy2 - ly); lx = sx2; ly = sy2; }, up: () => checkOverlap() }; }
+  const c = cornerHit(sx, sy);
+  if (c) return { move: (x, y) => setRoiFromCorners(c.anchor, [x, y]), up: roiDone };
+  const inside = insideRoi(wx, wy), d = { x0: S.x0, y0: S.y0 }; let moved = false;
+  return {
+    move: (x, y, sx2, sy2) => {
+      if (!moved && Math.hypot(sx2 - sx, sy2 - sy) < 4) return; moved = true;
+      if (inside) { setField("x0", +(d.x0 + x - wx).toFixed(1)); setField("y0", +(d.y0 + y - wy).toFixed(1)); specV.changed(); updateHud(); }
+      else setRoiFromCorners([wx, wy], [x, y]);
+    },
+    up: () => { if (moved) roiDone(); else selectCore(coreAt(wx, wy)); },
+  };
+}
+function specHover(wx, wy, sx, sy) { const c = cornerHit(sx, sy); specV.c.style.cursor = spaceDown ? "" : rot ? "grab" : c ? (c.nwse ? "nwse-resize" : "nesw-resize") : coreAt(wx, wy) >= 0 && !insideRoi(wx, wy) ? "pointer" : insideRoi(wx, wy) ? "move" : "crosshair"; }
+function specDbl(wx, wy) {
+  if (rot) return; const i = coreAt(wx, wy); if (i < 0) return; const best = specimen.P[i];
+  setField("x0", +(best.x - S.nx * S.px / 2).toFixed(1)); setField("y0", +(best.y + S.ny * S.px / 2).toFixed(1)); roiDone(); specV.changed();
+}
+// ---- selection, rotation, dilation, undo
+function selectCore(i) {
+  if (rot) return; sel = i; updateEditUI(); specV.changed();
+}
+function updateEditUI() {
+  const ok = specimen && sel >= 0 && specimen.P[sel];
+  $("selPanel").hidden = !ok; $("bUndo").disabled = !undoStack.length;
+  if (!ok) return;
+  const p = specimen.P[sel];
+  $("selName").textContent = `Core ${sel + 1} · ${fmt(2 * p.R)} nm` + (p.pat ? "" : " · no patch");
+  $("bRotate").textContent = rot ? "Drop" : "Rotate"; $("bRotate").disabled = !p.pat;
+  $("selTilt").disabled = $("selAz").disabled = !rot; $("bDeselect").disabled = !!rot;
+  showSelAngles();
+  if (!rot) $("selNote").textContent = p.pat ? "" : "This core has no patch, so rotating it changes nothing.";
+}
+function showSelAngles() {
+  const e = rot ? rot.e : specimen.P[sel].e;
+  $("selTilt").value = (Math.acos(clamp(e[2], -1, 1)) * 180 / Math.PI).toFixed(0);
+  let az = Math.atan2(e[1], e[0]) * 180 / Math.PI; if (az < 0) az += 360; $("selAz").value = az.toFixed(0);
+}
+function anglesToAxis() { if (!rot) return; const t = (+$("selTilt").value || 0) * Math.PI / 180, a = (+$("selAz").value || 0) * Math.PI / 180; rot.e = [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)]; specV.changed(); checkOverlap(); }
+function checkOverlap() {
+  if (!rot) return; const P = specimen.P, p = { ...P[sel], e: rot.e }, sp = ENG.supportFn(p); let n = 0;
+  P.forEach((q, j) => { if (j === sel) return; const dx = q.x - p.x, dy = q.y - p.y, r = Math.hypot(dx, dy); if (r > 1200) return; const a = Math.atan2(dy, dx), sq = ENG.supportFn(q);
+    const at = (h, ang) => { let k = Math.round(ang / (2 * Math.PI) * h.length) % h.length; if (k < 0) k += h.length; return h[k]; };
+    if (r < at(sp, a) + at(sq, a + Math.PI)) n++; });
+  $("selNote").textContent = n ? `The patch now overlaps ${n} neighbour${n > 1 ? "s" : ""}. They will be pushed aside when you drop the core.` : "Drag on the image to rotate, or type the angles. Click Drop when done.";
+}
+function pushUndo() { undoStack.push(JSON.stringify(specimen.layout)); if (undoStack.length > 30) undoStack.shift(); }
+function specimenEdited(fixed = -1) {
+  rederive(fixed);
+  specimen.layout.forEach((q, j) => { q.x = specimen.P[j].x; q.y = specimen.P[j].y; });
+  if (specimen.src === "default") { specimen.src = "edited"; }
+  storeSpecimen(); previewKey = ""; prev = prev; markStale(); schedulePreview(); updateEditUI(); specV.changed();
+}
+function toggleRotate() {
+  if (!specimen || sel < 0) return;
+  if (!rot) { rot = { e: [...specimen.P[sel].e] }; updateEditUI(); checkOverlap(); specV.changed(); return; }
+  pushUndo();
+  const q = specimen.layout[sel]; q.e = rot.e; q.ver = ++verCounter; rot = null;
+  specimenEdited(sel);
+  setStage(`Core ${sel + 1} dropped in its new orientation; neighbours relaxed where needed`, 1);
+}
+function dilate() {
+  if (!specimen) return; const X = Math.max(0, +$("dilVal").value || 0); if (!X) return;
+  pushUndo();
+  const P = specimen.P.map((p) => ({ ...p })), SUP = P.map((p) => ENG.supportFn(p).map((v) => v + X / 2));
+  ENG.relax(P, SUP, 3000, -1);
+  specimen.layout.forEach((q, j) => { q.x = P[j].x; q.y = P[j].y; });
+  specimenEdited(); fitScanToSpecimen();
+  setStage(`Gaps between neighbouring cores increased by ${X} nm`, 1);
+}
+function undoEdit() { if (!undoStack.length || rot) return; specimen.layout = JSON.parse(undoStack.pop()); specimenEdited(); setStage("Last edit undone", 1); }
+let rateMeasured = 0;
+function estimate(px, Ntr) {
+  const W = S.nx * S.px, H = S.ny * S.px, nx = Math.max(8, Math.round(W / px)), ny = Math.max(8, Math.round(H / px)), tr = nx * ny * Ntr;
+  const rate = rateMeasured || 9000 * (pool ? pool.workers.length : 4);
+  return { W, H, nx, ny, tr, t: tr / rate + 15 };
+}
+function updateHud() {
+  $("specHud").innerHTML = "";
+  
+}
+// ground-truth preview, rendered by the workers at about screen resolution
+let prev = null, prevTimer = 0, prevBusy = false, prevAgain = false, previewKey = "";
+function schedulePreview() { clearTimeout(prevTimer); prevTimer = setTimeout(renderPreview, 150); }
+async function renderPreview() {
+  if (!specimen || !pool || $("viewSpec").hidden || !specV.ready()) return;
+  if (prevBusy) { prevAgain = true; return; }
+  prevBusy = true;
+  try {
+    const v = specV, b = specBounds();
+    let [x0, y1] = v.toWorld(0, 0), [x1, y0] = v.toWorld(v.W, v.H);
+    x0 = Math.max(x0, b.x0 - 300); x1 = Math.min(x1, b.x1 + 300); y0 = Math.max(y0, b.y0 - 300); y1 = Math.min(y1, b.y1 + 300);
+    if (x1 <= x0 || y1 <= y0) { prev = null; v.changed(); return; }
+    let px = Math.max(0.25, 1 / v.k), w = Math.ceil((x1 - x0) / px), h = Math.ceil((y1 - y0) / px);
+    if (w * h > 1.2e6) { px *= Math.sqrt(w * h / 1.2e6); w = Math.ceil((x1 - x0) / px); h = Math.ceil((y1 - y0) / px); }
+    const P = specimen.P, lvl = px <= 0.7 ? RES.FINE : px <= 1.6 ? RES.MID : RES.COARSE;   // always show the patch surface, even zoomed far out
+    const vis = []; P.forEach((p, i) => { if (p.pat && p.x + p.R + 40 > x0 && p.x - p.R - 40 < x1 && p.y + p.R + 40 > y0 && p.y - p.R - 40 < y1) vis.push(i); });
+    let patches = P.map(() => null);
+    if (lvl && vis.length) patches = await getPatches(vis.map((i) => ({ i, res: lvl })), null, false);
+    const nw = Math.min(4, pool.workers.length);
+    const key = patchKey() + "|" + (lvl ? lvl.NT : 0) + "|" + (lvl ? vis.join(",") : "") + "|" + S.oxide + "|" + specimen.rev;
+    if (key !== previewKey) {
+      await broadcast("pworld", { spec: { oxide_nm: S.oxide, particles: P.map((p, i) => ({ ...p, patch: patches[i] ? i : -1 })), patches }, settings: simSettings() }, nw);
+      previewKey = key;
+    }
+    const cls = new Uint8Array(w * h), hgt = new Float32Array(w * h), jobs = [], RB = Math.max(8, Math.ceil(h / (nw * 3)));
+    for (let j = 0; j < h; j += RB) jobs.push({ x0, y0: y1, px, nx: w, j0: j, j1: Math.min(h, j + RB) });
+    await runJobs(jobs, "ptruth", (k, r) => { cls.set(r.cls, jobs[k].j0 * w); hgt.set(r.hgt, jobs[k].j0 * w); }, false, nw);
+    prev = { canvas: shadeTruth(cls, hgt, w, h, px), x0, y1, px, w, h };
+    v.changed();
+  } catch (e) { showError(e); }
+  finally { prevBusy = false; if (prevAgain) { prevAgain = false; schedulePreview(); } }
+}
+function shadeTruth(cls, hgt, w, h, px) {
+  // remove isolated pixels (rays that slipped between height-map bins)
+  for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+    const k = j * w + i, a = cls[k - 1], b = cls[k + 1], c = cls[k - w], e = cls[k + w];
+    if (a === b && b === c && c === e && a !== cls[k]) { cls[k] = a; hgt[k] = (hgt[k - 1] + hgt[k + 1] + hgt[k - w] + hgt[k + w]) / 4; }
+  }
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"), id = g.createImageData(w, h), d = id.data, base = [0.2, 0.42, 0.66];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = j * w + i, cl = cls[k];
+    const hx = (hgt[j * w + Math.min(w - 1, i + 1)] - hgt[j * w + Math.max(0, i - 1)]) / (2 * px), hy = (hgt[Math.min(h - 1, j + 1) * w + i] - hgt[Math.max(0, j - 1) * w + i]) / (2 * px);
+    const s2 = Math.min(hx * hx + hy * hy, 400), edge = 1 - 1 / Math.sqrt(1 + s2);
+    const light = (-hx - hy) / Math.sqrt(2 * (1 + s2));      // light from the upper left
+    const b = base[cl] * (1 + 0.75 * edge) + 0.06 * light * (cl ? 1 : 0);
+    const val = Math.round(255 * clamp(b, 0, 1)); d[4 * k] = d[4 * k + 1] = d[4 * k + 2] = val; d[4 * k + 3] = 255;
+  }
+  g.putImageData(id, 0, 0); return c;
+}
+
+// ============================================================================ tab 02: patch cross section and plan view (live demo sphere)
+let demo = null, demoTimer = 0, demoBusy = false, demoAgain = false, demoDirty = true, secU = 0, planImg = null;
+const PLAN = { v0: -125, v1: 125, u0: -125, u1: 125, px: 0.4 };
+function requestDemo() { demoDirty = true; if ($("viewEdge").hidden) return; clearTimeout(demoTimer); demoTimer = setTimeout(runDemo, 60); }
+async function runDemo() {
+  if (demoBusy) { demoAgain = true; return; }
+  demoBusy = true; demoDirty = false;
+  try {
+    const t0 = performance.now();
+    const Rm = meanCoreR(); demo = await callP(aux, 0, "demoPatch", { D: 2 * Rm, cov: coverageFor(Rm, 1), Tc: S.Tc, pp: patchParams(), seed: S.patchSeed });
+    demo.ms = performance.now() - t0; demo.thR = Math.acos(demo.ct);
+    renderPlan(); planV.changed(); xsV.changed();
+  } catch (e) { showError(e); }
+  finally { demoBusy = false; if (demoAgain) { demoAgain = false; runDemo(); } }
+}
+// film top and bottom (nm above the sphere) at radial position v (nm, + = outwards) and rim position u (nm)
+function demoAt(v, u) {   // arc coordinates: v along the meridian, u along the parallel
+  const d = demo, th = d.thR + v / d.R; return demoTP(th, Math.PI + u / (d.R * Math.max(Math.sin(th), 1e-3)));
+}
+function demoPlan(X, Y) {     // orthographic view along the sphere normal at the rim point: X radial (+ out), Y along the rim
+  const d = demo, R = d.R, q = 1 - (X * X + Y * Y) / (R * R); if (q <= 0.02) return null;
+  const st = Math.sin(d.thR), ct = Math.cos(d.thR), z0 = R * Math.sqrt(q);
+  // rim point n0 = (-st, 0, ct) at phi = pi; t_theta = (-ct, 0, -st); t_phi = (0, -1, 0)
+  const px = -st * z0 - ct * X, py = -Y, pz = ct * z0 - st * X;
+  const th = Math.acos(clamp(pz / R, -1, 1)), ph = Math.atan2(py, px);
+  return demoTP(th, ph < 0 ? ph + 2 * Math.PI : ph);
+}
+function demoTP(th, ph) {
+  const d = demo;
+  const fa = th / d.thmax * d.NT - 0.5, fb = ph / (2 * Math.PI) * d.NPH - 0.5;
+  const ia = Math.round(fa), ib = Math.round(fb);
+  if (ia < 0 || ia >= d.NT) return [0, 0];
+  const at = (a, b) => { b = ((b % d.NPH) + d.NPH) % d.NPH; a = clamp(a, 0, d.NT - 1); return a * d.NPH + b; };
+  if (!d.H[at(ia, ib)]) return [0, 0];
+  const a0 = Math.floor(fa), b0 = Math.floor(fb), wa = fa - a0, wb = fb - b0;
+  let st = 0, sb = 0, sw = 0;
+  for (const [a, b, wt] of [[a0, b0, (1 - wa) * (1 - wb)], [a0 + 1, b0, wa * (1 - wb)], [a0, b0 + 1, (1 - wa) * wb], [a0 + 1, b0 + 1, wa * wb]]) {
+    const k = at(a, b); if (d.H[k] && wt > 0) { st += wt * d.H[k]; sb += wt * (d.B ? d.B[k] : 0); sw += wt; }
+  }
+  return sw > 0 ? [st / sw * 0.01, sb / sw * 0.01] : [0, 0];
+}
+function lensAt(v) { const d = demo, ct = Math.cos(d.thR + v / d.R); return Math.max(d.s * ct + Math.sqrt(Math.max(d.R2 * d.R2 - d.s * d.s * (1 - ct * ct), 0)) - d.R, 0); }
+function renderPlan() {
+  const w = Math.round((PLAN.v1 - PLAN.v0) / PLAN.px), h = Math.round((PLAN.u1 - PLAN.u0) / PLAN.px);
+  const top = new Float32Array(w * h), m = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) { const u = PLAN.u1 - (j + 0.5) * PLAN.px; for (let i = 0; i < w; i++) { const r = demoPlan(PLAN.v0 + (i + 0.5) * PLAN.px, u), k = j * w + i; if (!r) { m[k] = 2; continue; } top[k] = r[0]; m[k] = r[0] > 0 ? 1 : 0; } }
+  const c = planImg && planImg.width === w && planImg.height === h ? planImg : document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"), id = g.createImageData(w, h), D = id.data, L = [-0.55, 0.55, 0.63];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = j * w + i, im = Math.max(0, i - 1), ip = Math.min(w - 1, i + 1), jm = Math.max(0, j - 1), jp = Math.min(h - 1, j + 1);
+    const dzv = (top[j * w + ip] - top[j * w + im]) / ((ip - im) * PLAN.px), dzu = (top[jm * w + i] - top[jp * w + i]) / ((jp - jm) * PLAN.px);
+    const nl = Math.hypot(dzv, dzu, 1), dot = (-dzv * L[0] - dzu * L[1] + L[2]) / nl / L[2];
+    const b = m[k] === 2 ? 0.02 : m[k] ? 0.62 * clamp(dot, 0.15, 1.6) + 0.12 : 0.30;
+    const val = Math.round(255 * clamp(b, 0, 1)); D[4 * k] = D[4 * k + 1] = D[4 * k + 2] = val; D[4 * k + 3] = 255;
+  }
+  g.putImageData(id, 0, 0); planImg = c;
+}
+function monoFont(px) { return (px || 12) + "px " + getComputedStyle(document.documentElement).getPropertyValue("--f-mono"); }
+function label(g, txt, x, y, col) { g.font = monoFont(12); const tw = g.measureText(txt).width; const Wc = g.canvas.width / (g.getTransform().a || 1); if (x + tw + 8 > Wc) x = Math.max(4, Wc - tw - 10); g.fillStyle = "rgba(10,10,9,.75)"; g.fillRect(x - 4, y - 13, tw + 8, 18); g.fillStyle = col || "#f0efec"; g.fillText(txt, x, y); }
+function edgeAlongSection() { let ve = null; for (let v = -100; v < 60; v += 0.2) { const r = demoPlan(v, secU); if (r && r[0] > 0) ve = v; } return ve; }
+const planV = new View($("planCanvas"), { flipY: true, draw: drawPlan, fit: (v) => v.fitRect(-110, -70, 40, 70, 0.02),
+  down: (wx, wy) => { secU = clamp(wy, PLAN.u0, PLAN.u1); planV.changed(); xsV.changed(); return { move: (x, y) => { secU = clamp(y, PLAN.u0, PLAN.u1); planV.changed(); xsV.changed(); } }; } });
+function drawPlan(g, v) {
+  g.fillStyle = "#0a0a09"; g.fillRect(0, 0, v.W, v.H);
+  if (!demo || !planImg) { label(g, "Building the demo patch…", 16, 40); return; }
+  const [sx, sy] = v.toScreen(PLAN.v0, PLAN.u1), sc = PLAN.px * v.k;
+  g.imageSmoothingEnabled = sc < 2; g.drawImage(planImg, sx, sy, planImg.width * sc, planImg.height * sc);
+  const X = (vv) => v.toScreen(vv, 0)[0], Y = (uu) => v.toScreen(0, uu)[1];
+  // nominal lens rim
+  g.setLineDash([4, 4]); g.strokeStyle = "rgba(240,239,236,.35)"; g.lineWidth = 1; g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), v.H); g.stroke(); g.setLineDash([]);
+  // section line
+  g.strokeStyle = ACC; g.lineWidth = 2; g.beginPath(); g.moveTo(0, Y(secU)); g.lineTo(v.W, Y(secU)); g.stroke();
+  label(g, "section", 10, Y(secU) - 6, ACC);
+  // annotation for the focused setting
+  const ve = edgeAlongSection(), f = focusKey;
+  g.strokeStyle = ACC; g.lineWidth = 1.5;
+  if (f === "inner") { g.setLineDash([6, 4]); g.beginPath(); g.moveTo(X(-S.inner), 0); g.lineTo(X(-S.inner), v.H); g.stroke(); g.setLineDash([]); label(g, `always film (inner ${S.inner} nm)`, X(-S.inner) + 6, 24, ACC); }
+  if ((f === "lobeR" || f === "lobeSd" || f === "soft") && ve != null) { const cxv = ve - S.lobeR; g.beginPath(); g.arc(X(cxv), Y(secU), S.lobeR * v.k, 0, 2 * Math.PI); g.stroke(); label(g, `lobe radius ${S.lobeR} nm`, X(cxv) - S.lobeR * v.k, Y(secU) - S.lobeR * v.k - 8, ACC); }
+  if (f === "bumpSig" || f === "bumpA" || f === "bumpSd") { const cxv = -45, r = 1.1774 * S.bumpSig; g.beginPath(); g.arc(X(cxv), Y(secU + 30), r * v.k, 0, 2 * Math.PI); g.stroke(); label(g, `bump FWHM ${fmt(2 * r)} nm`, X(cxv) - r * v.k, Y(secU + 30) - r * v.k - 8, ACC); }
+  if (f === "spacing") { const a = X(-80), b = X(-80 + S.spacing), y = Y(secU - 25); g.beginPath(); g.moveTo(a, y); g.lineTo(b, y); g.moveTo(a, y - 6); g.lineTo(a, y + 6); g.moveTo(b, y - 6); g.lineTo(b, y + 6); g.stroke(); label(g, `grain spacing ${S.spacing} nm`, a, y - 12, ACC); }
+  scaleBar(g, v, 1, v.W - 150, v.H - 80);
+  $("planLegend").textContent = `Patch inside (left), bare silica outside (right); dashed: nominal lens rim. ${demo.nIn} grains on this patch. Drag to move the section · scroll: zoom · space + drag: pan.`;
+}
+const xsV = new View($("xsCanvas"), { flipY: true, draw: drawXS, fit: (v) => fitXS(v) });
+function fitXS(v) { const t = S.hMin + S.bumpA; v.fitRect(-60, -10, 18 + Math.max(0, S.noseTopW - 16) * 0, Math.max(30, 2.2 * t), 0.02); }
+function drawXS(g, v) {
+  g.fillStyle = "#0a0a09"; g.fillRect(0, 0, v.W, v.H);
+  if (!demo) { label(g, "Building the demo patch…", 16, 40); return; }
+  const d = demo, R = d.R;
+  const [va] = v.toWorld(0, 0), [vb] = v.toWorld(v.W, 0), V0 = va - 5, V1 = vb + 5;
+  // true geometry: point at (v, height) -> X = r sin(v/R), Z = r cos(v/R) - R
+  const P = (vv, hh) => { const a = vv / R, r = R + hh; return v.toScreen(r * Math.sin(a), r * Math.cos(a) - R); };
+  const step = Math.max(0.1, 0.6 / v.k);
+  // silica
+  g.beginPath(); let [x, y] = P(V0, 0); g.moveTo(x, y); for (let vv = V0; vv <= V1; vv += step) { [x, y] = P(vv, 0); g.lineTo(x, y); } g.lineTo(v.W + 10, v.H + 10); g.lineTo(-10, v.H + 10); g.closePath();
+  g.fillStyle = "#56554f"; g.fill();
+  // patch metal (contiguous segments)
+  g.fillStyle = "#dcdbd4"; let seg = [];
+  const flush = () => { if (seg.length > 1) { g.beginPath(); seg.forEach(([vv, t], k) => { const [a, b] = P(vv, t); k ? g.lineTo(a, b) : g.moveTo(a, b); }); for (let k = seg.length - 1; k >= 0; k--) { const [a, b] = P(seg[k][0], seg[k][2]); g.lineTo(a, b); } g.closePath(); g.fill(); } seg = []; };
+  let tmax = 0;
+  for (let vv = V0; vv <= V1; vv += step) { const r = demoPlan(R * Math.sin(clamp(vv / R, -1.5, 1.5)), secU) || [0, 0], [t, b] = r; if (t > 0) { seg.push([vv, t, b]); tmax = Math.max(tmax, t); } else flush(); }
+  flush();
+  // continuous film without grains (dashed)
+  const f = focusKey, hiF = f === "hMin" || f === "bumpA" || f === "bumpSd";
+  g.setLineDash([5, 4]); g.strokeStyle = hiF ? ACC : "rgba(57,135,229,.55)"; g.lineWidth = hiF ? 2 : 1.2; g.beginPath();
+  let first = true; for (let vv = V0; vv <= Math.min(V1, 0); vv += step) { const [a, b] = P(vv, Math.max(lensAt(vv), S.hMin)); first ? g.moveTo(a, b) : g.lineTo(a, b); first = false; } g.stroke(); g.setLineDash([]);
+  // annotations
+  const ve = (() => { let e = null; for (let vv = V0; vv <= V1; vv += 0.1) { const r = demoPlan(R * Math.sin(clamp(vv / R, -1.5, 1.5)), secU); if (r && r[0] > 0) e = vv; } return e; })();
+  g.strokeStyle = ACC; g.lineWidth = 1.5;
+  const vline = (vv, txt, yTxt) => { const [a] = P(vv, 0); g.setLineDash([6, 4]); g.beginPath(); g.moveTo(a, 0); g.lineTo(a, v.H); g.stroke(); g.setLineDash([]); label(g, txt, a + 6, yTxt || 46, ACC); };
+  if (f === "inner") vline(-S.inner, `always film inside here (${S.inner} nm)`);
+  if (ve != null) {
+    // film thickness just behind the edge, and the ideal edge profile drawn over the sampled one
+    const span = Math.max(S.edge === "nose" ? Math.max(S.noseTopW, S.nose * 30) : S.edgeW, 2) + 2;
+    let tE = demoPlan(R * Math.sin((ve - span) / R), secU)?.[0] || 0;
+    if (!(tE > 0)) tE = S.hMin + S.bumpA;
+    const prof = (e) => {
+      if (S.edge === "nose") {
+        const rn = S.nose * tE;
+        if (S.noseTopW > 0 && S.nose >= 0.5 && e < Math.max(S.noseTopW, rn)) { const xw = Math.min(e / S.noseTopW, 1), top = rn + (tE - rn) * Math.sqrt(Math.max(0, 1 - (1 - xw) ** 2)); const x = Math.min(e / rn, 1), hw = rn * Math.sqrt(Math.max(0, 1 - (1 - x) ** 2)); return [top, e < rn ? rn - hw : 0]; }
+        if (e < rn) { const x = e / rn, hw = rn * Math.sqrt(Math.max(0, 1 - (1 - x) ** 2)); return S.nose < 0.5 ? [tE - rn + hw, 0] : [rn + hw, rn - hw]; }
+        return [tE, 0];
+      }
+      const x = clamp(e / S.edgeW, 0, 1); return S.edge === "step" ? [tE * Math.max(Math.sqrt(1 - (1 - x) ** 2), 0.35), 0] : [tE * (1 - (1 - x) ** 2), 0];
+    };
+    g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 1.2; g.beginPath(); let fst = true;
+    const st2 = Math.min(0.05, step);
+    for (let e = span; e >= 0; e -= st2) { const [a, b] = P(ve - e, prof(e)[0]); fst ? g.moveTo(a, b) : g.lineTo(a, b); fst = false; }
+    for (let e = 0; e <= span; e += st2) { const bt = prof(e)[1]; if (bt <= 0 && e > 0.5) break; const [a, b] = P(ve - e, bt); g.lineTo(a, b); }
+    g.stroke();
+    g.strokeStyle = ACC; g.lineWidth = 1.5;
+    if (S.edge === "nose" && (f === "nose" || f === "noseTopW" || f === "edge")) {
+      const rn = S.nose * tE, [cx, cy] = P(ve - rn, rn); g.beginPath(); g.arc(cx, cy, rn * v.k, 0, 2 * Math.PI); g.stroke(); label(g, `nose radius ≈ ${fmt(rn)} nm (film here ${fmt(tE)} nm)`, cx - rn * v.k, cy + rn * v.k + 20, ACC);
+      if (S.noseTopW > 0) { const [a, b] = P(ve - S.noseTopW, tE + 4), [c] = P(ve, tE + 4); g.beginPath(); g.moveTo(a, b); g.lineTo(c, b); g.moveTo(a, b - 5); g.lineTo(a, b + 5); g.moveTo(c, b - 5); g.lineTo(c, b + 5); g.stroke(); label(g, `upper surface rises over ${S.noseTopW} nm`, a, b - 10, ACC); }
+    } else if (S.edge !== "nose" && (f === "edgeW" || f === "edge")) { const [a, b] = P(ve - S.edgeW, tE + 4), [c] = P(ve, tE + 4); g.beginPath(); g.moveTo(a, b); g.lineTo(c, b); g.stroke(); label(g, `rounding over ${S.edgeW} nm`, a, b - 10, ACC); }
+    if (f === "hMin") label(g, `dashed: continuous film (≥ ${S.hMin} nm), grains add bumps on top`, 12, 46, ACC);
+    if (f === "bumpA" || f === "bumpSd") label(g, `bumps ${S.bumpA} ± ${S.bumpSd} nm above the dashed film`, 12, 46, ACC);
+  }
+  scaleBar(g, v, 1, v.W - 150, v.H - 80);
+  const prof = FIELDS.edge.opts.find((o) => o[0] === S.edge)[1];
+  $("xsLegend").textContent = `${prof}. Film at this section up to ${fmt(tmax)} nm. Demo core ${fmt(2 * demo.R)} nm (mean of the specimen), coverage ${fmt((1 - demo.ct) / 2)}, patch centre ${S.Tc} nm thick. Light: metal (as sampled by the simulation, ~0.7 nm grid), grey: silica, white line: ideal edge profile measured straight across the edge (it differs where the section cuts a lobe at an angle).`;
+}
+function setFocusKey(k) {
+  focusKey = k; $("edgeHelp").textContent = (HELP[k] && helpText(k).replace("\n", " ")) || "Click a Patch surface setting to see what it controls. Drag in the plan view to move the section line.";
+  document.querySelectorAll(".grid input.hl, .grid select.hl").forEach((el) => el.classList.remove("hl"));
+  const el = $("f_" + k); if (el) el.classList.add("hl");
+  planV.changed(); xsV.changed();
+}
+
+// ============================================================================ tab 03: simulation and image
+let result = null, worldKey = "";
+const bulkCache = new Map();
+function simSettings() { return { lamse: [0, S.lamP, S.lamM, S.lamO, S.lamS], rhoParticle: S.rhoParticle, rhoPatch: S.rhoPatch, rhoOxide: S.rhoOxide, rhoSubstrate: S.rhoSubstrate, patchMat: S.patchMat, particleMat: "silica", substrateMat: "Si" }; }
+function setStage(txt, f) { $("stage").textContent = txt; if (f != null) $("barFill").style.width = (100 * clamp(f, 0, 1)) + "%"; }
+function showError(e) { console.error(e); setStage("Error: " + String(e && e.message || e).split("\n")[0], 0); }
+async function runSimulation() {
+  if (running) return;
+  running = true; cancelled = false; $("btnRun").disabled = true; $("btnCancel").disabled = false;
+  const t0 = performance.now();
+  try {
+    const sp = await ensureSpecimen(); if (cancelled) return;
+    const P = sp.P, nx = S.nx, ny = S.ny, px = S.px, X0 = S.x0, Y0 = S.y0;
+    const rx0 = X0, rx1 = X0 + nx * px, ry1 = Y0, ry0 = Y0 - ny * px;
+    const nearRoi = (p, m) => p.x + p.R + m > rx0 && p.x - p.R - m < rx1 && p.y + p.R + m > ry0 && p.y - p.R - m < ry1;
+    // 1) patch height maps (fine near the scan area, coarse elsewhere)
+    const fine = px <= 1.5 ? RES.FINE : RES.MID, coarse = RES.COARSE;
+    const items = []; P.forEach((p, i) => { if (p.pat) items.push({ i, res: nearRoi(p, 300) ? fine : coarse }); });
+    setStage("Growing patch surfaces", 0);
+    const patches = await getPatches(items, (d, n) => setStage(`Growing patch surfaces ${d}/${n}`, d / n), true);
+    if (cancelled) return;
+    // per-core measurements of the cores in the image, always from the fine patch maps
+    const visI = []; P.forEach((p, i) => { if (nearRoi(p, 25)) visI.push(i); });
+    const fineP = fine === RES.FINE ? patches : await getPatches(visI.filter((i) => P[i].pat).map((i) => ({ i, res: RES.FINE })), null, true);
+    if (cancelled) return;
+    const coreStats = visI.map((i) => coreRecord(P[i], i, fineP[i], { x0: rx0, x1: rx1, y0: ry0, y1: ry1, px }));
+    // 2) world in every worker
+    const settings = simSettings(), pkey = patchKey();
+    const wkey = pkey + JSON.stringify(settings) + rx0 + "," + ry1 + "," + px + "," + rx1 + "," + ry0 + S.collK + "|" + S.oxide + "|" + specimen.rev;
+    if (wkey !== worldKey) {
+      setStage("Sending the specimen to the workers", 0.02);
+      await broadcast("world", { spec: { oxide_nm: S.oxide, particles: P.map((p, i) => ({ ...p, patch: patches[i] ? i : -1 })), patches }, settings });
+      if (cancelled) return;
+      // 3) collection maps (line of sight to the in-lens detector)
+      const listP = P.map((p, i) => nearRoi(p, 400) ? { i, nth: 128, nph: 256, K: S.collK } : { i, nth: 48, nph: 96, K: Math.max(16, S.collK >> 1) });
+      const collS = {}; let done = 0;
+      const pj = []; for (let k = 0; k < listP.length; k += 2) pj.push({ list: listP.slice(k, k + 2), seed: 1 });
+      await runJobs(pj, "collP", (k, r) => { Object.assign(collS, r); done += pj[k].list.length; setStage(`Detector line-of-sight maps (cores) ${done}/${listP.length}`, done / listP.length); });
+      if (cancelled) return;
+      const wpx = Math.max(4, px), cw = { x0: rx0 - 300, y0: ry0 - 300, px: wpx, nx: Math.floor((rx1 - rx0 + 600) / wpx) + 1, ny: Math.floor((ry1 - ry0 + 600) / wpx) + 1 };
+      const data = new Float32Array(cw.nx * cw.ny), wj = [], RB = Math.max(4, Math.ceil(20000 / cw.nx));
+      for (let j = 0; j < cw.ny; j += RB) wj.push({ cw, j0: j, j1: Math.min(cw.ny, j + RB), K: S.collK, seed: 1 });
+      done = 0;
+      await runJobs(wj, "collW", (k, r) => { data.set(r, wj[k].j0 * cw.nx); done++; setStage("Detector line-of-sight map (wafer)", done / wj.length); });
+      if (cancelled) return;
+      cw.data = data;
+      await broadcast("setColl", { collS, collW: cw });
+      worldKey = wkey;
+    }
+    // 4) bulk calibration (SE generation per primary in flat bulk of each material)
+    const bkey = JSON.stringify(settings) + S.kV;
+    if (!bulkCache.has(bkey)) {
+      setStage("Bulk calibration", 0); const bulk = [];
+      await Promise.all([1, 2, 3, 4].map((m, k) => call(k % pool.workers.length, "bulk", { settings, m, E0: S.kV, N: 6000, seed: 99 }).then((r) => { bulk[m - 1] = r; })));
+      if (cancelled) return;
+      bulkCache.set(bkey, bulk);
+    }
+    const bulk = bulkCache.get(bkey);
+    // 5) image rows
+    const comp = new Float32Array(10 * ny * nx);
+    const dimsChanged = !result || result.nx !== nx || result.ny !== ny;
+    result = { comp, nx, ny, px, x0: X0, y0: Y0, bulk, rowsDone: new Uint8Array(ny), truth: null, params: { ...S }, stale: false, kV: S.kV, done: false, cores: coreStats };
+    const RB = Math.max(1, Math.round(150000 / (nx * S.Ntr))), jobs = [];
+    for (let j = 0; j < ny; j += RB) jobs.push({ x0: X0, y0: Y0, px, nx, j0: j, j1: Math.min(ny, j + RB), N: S.Ntr, E0: S.kV, fwhm: S.fwhm, alpha: S.alpha * 1e-3, zf: S.focus, seed: S.mcSeed });
+    const order = []; const st = Math.max(1, Math.floor(jobs.length / 8)); for (let o = 0; o < st; o++) for (let k = o; k < jobs.length; k += st) order.push(jobs[k]);
+    let done = 0; const tr0 = performance.now(); let lastDraw = 0;
+    showTab("img"); if (dimsChanged) imgV.needFit = true;
+    postProcess(true); if (dimsChanged) fitImg();
+    await runJobs(order, "rows", (k, r) => {
+      const jb = order[k], rows = jb.j1 - jb.j0;
+      for (let c = 0; c < 10; c++) comp.set(r.subarray(c * rows * nx, (c + 1) * rows * nx), (c * ny + jb.j0) * nx);
+      result.rowsDone.fill(1, jb.j0, jb.j1); done += rows;
+      const el = (performance.now() - tr0) / 1000, eta = el / done * (ny - done);
+      setStage(`Monte Carlo ${done}/${ny} rows`, done / ny); $("eta").textContent = `${fmtT(el)} elapsed, ~${fmtT(eta)} left`;
+      if (performance.now() - lastDraw > 1500) { lastDraw = performance.now(); postProcess(true); }
+    });
+    if (cancelled) return;
+    rateMeasured = nx * ny * S.Ntr / ((performance.now() - tr0) / 1000);
+    // 6) ground truth
+    const cls = new Uint8Array(nx * ny), hgt = new Float32Array(nx * ny), tj = [];
+    for (let j = 0; j < ny; j += 64) tj.push({ x0: X0, y0: Y0, px, nx, j0: j, j1: Math.min(ny, j + 64) });
+    await runJobs(tj, "truth", (k, r) => { cls.set(r.cls, tj[k].j0 * nx); hgt.set(r.hgt, tj[k].j0 * nx); });
+    result.truth = { cls, hgt }; result.done = true;
+    const total = (performance.now() - t0) / 1000;
+    setStage(`Done: ${nx}×${ny} px, ${S.Ntr} trajectories/px in ${fmtT(total)}`, 1); $("eta").textContent = "";
+    result.seconds = total;
+    postProcess(); updateHud();
+  } catch (e) { if (!cancelled) showError(e); }
+  finally { running = false; $("btnRun").disabled = false; $("btnCancel").disabled = true; updateExports(); }
+}
+
+// post-processing
+function universal(dm, Em, E) { const x = E / Em; return dm * 1.28 * Math.pow(x, -0.67) * (1 - Math.exp(-1.614 * Math.pow(x, 1.67))); }
+function chargeFrac(V, phi) { return V <= 0 ? 1 : phi * phi * (3 * V + phi) / Math.pow(V + phi, 3); }
+function yields(E) { if (S.yMode === "manual") return [S.yP, S.yM, S.yO, S.yS]; return [universal(S.dmP, S.EmP, E), universal(S.dmM, S.EmM, E), universal(S.dmO, S.EmO, E), universal(S.dmS, S.EmS, E)]; }
+function blur(a, nx, ny, sig) {
+  if (!(sig > 0.05)) return a;
+  const r = Math.ceil(3 * sig), k = new Float32Array(2 * r + 1); let s = 0; for (let i = -r; i <= r; i++) { k[i + r] = Math.exp(-i * i / (2 * sig * sig)); s += k[i + r]; } for (let i = 0; i < k.length; i++) k[i] /= s;
+  const tmp = new Float32Array(nx * ny), out = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let v = 0; for (let q = -r; q <= r; q++) { let ii = i + q; ii = ii < 0 ? -ii - 1 : ii >= nx ? 2 * nx - ii - 1 : ii; ii = Math.min(Math.max(ii, 0), nx - 1); v += k[q + r] * a[j * nx + ii]; } tmp[j * nx + i] = v; }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let v = 0; for (let q = -r; q <= r; q++) { let jj = j + q; jj = jj < 0 ? -jj - 1 : jj >= ny ? 2 * ny - jj - 1 : jj; jj = Math.min(Math.max(jj, 0), ny - 1); v += k[q + r] * tmp[jj * nx + i]; } out[j * nx + i] = v; }
+  return out;
+}
+function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function poisson(lam, rnd) {
+  if (lam <= 0) return 0;
+  if (lam > 40) { const u = rnd() || 1e-12, v = rnd(); return Math.max(0, Math.round(lam + Math.sqrt(lam) * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v))); }
+  const L = Math.exp(-lam); let k = 0, p = 1; do { k++; p *= rnd(); } while (p > L); return k - 1;
+}
+let display = null;
+function postProcess(partial) {
+  const R = result; if (!R) { renderImage(); return; }
+  const { comp, nx, ny, px } = R, n = nx * ny, E = R.kV;
+  const y = yields(E), eps = R.bulk.map((b, k) => b.S / y[k]);
+  const fc = [chargeFrac(S.V, S.chiP), chargeFrac(S.V, S.phiM), 1, 1];
+  const se1 = new Float32Array(n), se2 = new Float32Array(n);
+  for (let k = 0; k < 4; k++) { const f = fc[k] / eps[k], a1 = comp.subarray(k * n, (k + 1) * n), a2 = comp.subarray((4 + k) * n, (5 + k) * n); for (let i = 0; i < n; i++) { se1[i] += f * a1[i]; se2[i] += f * a2[i]; } }
+  const s2 = blur(se2, nx, ny, S.se2Smooth / px);
+  let se = new Float32Array(n); for (let i = 0; i < n; i++) se[i] = se1[i] + s2[i];
+  let bse = blur(comp.subarray(8 * n, 9 * n), nx, ny, S.se2Smooth / px);
+  const extra = S.probeEff > R.params.fwhm ? Math.sqrt(S.probeEff ** 2 - R.params.fwhm ** 2) / 2.355 / px : 0;
+  if (extra > 0) { se = blur(se, nx, ny, extra); bse = blur(bse, nx, ny, extra); }
+  const NE = S.current * 6.2415 * S.dwell;
+  const rnd = mulberry(S.noiseSeed * 7919 + 1);
+  const mk = (img, dqe) => { const c = new Float32Array(n); for (let i = 0; i < n; i++) c[i] = S.noise ? poisson(NE * dqe * img[i], rnd) : NE * dqe * img[i]; return c; };
+  display = { se, bse, cse: mk(se, S.dqeSE), cbse: mk(bse, S.dqeBSE), NE, partial: !!partial };
+  renderImage(); updateStats();
+}
+function percentile(a, mask, p) {
+  const v = []; for (let i = 0; i < a.length; i += Math.max(1, Math.floor(a.length / 200000))) if (!mask || mask[i]) v.push(a[i]);
+  if (!v.length) return 0; v.sort((x, y) => x - y); return v[Math.min(v.length - 1, Math.max(0, Math.round(p / 100 * (v.length - 1))))];
+}
+const imgOff = document.createElement("canvas");
+function renderImage() {
+  const R = result;
+  if (!R || !display) { imgV.changed(); $("imgLegend").textContent = "No image yet. Place the scan area on the Specimen tab and press “Simulate image”."; return; }
+  const { nx, ny } = R; imgOff.width = nx; imgOff.height = ny;
+  const g = imgOff.getContext("2d"), id = g.createImageData(nx, ny), d = id.data;
+  const rowMask = new Uint8Array(nx * ny); for (let j = 0; j < ny; j++) if (R.rowsDone[j]) rowMask.fill(1, j * nx, (j + 1) * nx);
+  let src = null, lo = 0, hi = 1;
+  if (S.detector === "class" && R.truth) { for (let i = 0; i < nx * ny; i++) { const v = [0, 128, 255][R.truth.cls[i]]; d[4 * i] = d[4 * i + 1] = d[4 * i + 2] = v; d[4 * i + 3] = 255; } }
+  else if (S.detector === "height" && R.truth) { src = R.truth.hgt; lo = 0; hi = percentile(src, null, 100) || 1; }
+  else { src = S.detector === "bse" ? display.cbse : display.cse; lo = percentile(src, rowMask, S.lo); hi = percentile(src, rowMask, S.hi); }
+  if (src) for (let i = 0; i < nx * ny; i++) { const v = rowMask[i] || S.detector === "height" ? Math.round(255 * Math.min(1, Math.max(0, (src[i] - lo) / ((hi - lo) || 1)))) : 0; d[4 * i] = d[4 * i + 1] = d[4 * i + 2] = v; d[4 * i + 3] = 255; }
+  if (!src && !(S.detector === "class" && R.truth)) for (let i = 0; i < nx * ny; i++) d[4 * i + 3] = 255;
+  g.putImageData(id, 0, 0);
+  const det = { inlens: "In-lens SE", bse: "BSE", class: "material map (black wafer, grey silica, white patch)", height: "height map (black 0)" }[S.detector];
+  const waitTruth = (S.detector === "class" || S.detector === "height") && !R.truth ? " · ground truth follows at the end of the run" : "";
+  $("imgLegend").textContent = `${det} · ${R.params.kV} kV · ${fmt(R.px)} nm/px · field ${fmt(nx * R.px)} × ${fmt(ny * R.px)} nm${display.partial ? " · running" : ""}${waitTruth}`;
+  imgV.changed();
+}
+const imgV = new View($("imgCanvas"), { flipY: false, draw: drawImgView, fit: () => fitImg(), dbl: () => fitImg(), onView: (v) => { $("zoomImg").textContent = Math.round(v.k * 100) + " %"; }, minK: 0.02, maxK: 64 });
+function fitImg() { const R = result; if (!R) { imgV.needFit = true; return; } if (imgV.W <= 2) { imgV.needFit = true; return; } imgV.fitRect(0, 0, R.nx, R.ny, 0.02); }
+function drawImgView(g, v) {
+  g.fillStyle = "#0a0a09"; g.fillRect(0, 0, v.W, v.H);
+  const R = result; if (!R || !display) return;
+  const [sx, sy] = v.toScreen(0, 0); g.imageSmoothingEnabled = v.k < 1; g.drawImage(imgOff, sx, sy, R.nx * v.k, R.ny * v.k);
+  scaleBar(g, v, R.px, v.W - 150, v.H - 60);
+}
+function updateStats() {
+  const el = $("statsLine"), R = result;
+  if (!R || !display || !R.truth) { el.innerHTML = R && R.stale ? '<span class="stale">Settings changed since this image</span>' : ""; return; }
+  const m = [0, 0, 0], n = [0, 0, 0], src = S.detector === "bse" ? display.bse : display.se, nx = R.nx, ny = R.ny, C = R.truth.cls;
+  for (let j = 3; j < ny - 3; j++) for (let i = 3; i < nx - 3; i++) { const k = j * nx + i, c = C[k]; if (C[k - 3] === c && C[k + 3] === c && C[k - 3 * nx] === c && C[k + 3 * nx] === c) { m[c] += src[k]; n[c]++; } }
+  const mean = m.map((v, k) => n[k] ? v / n[k] : NaN), ratio = (mean[2] - mean[0]) / (mean[1] - mean[0]);
+  el.innerHTML = `${S.detector === "bse" ? "BSE" : "SE"} wafer ${mean[0].toFixed(3)} · silica ${mean[1].toFixed(3)} · patch ${isNaN(mean[2]) ? "–" : mean[2].toFixed(3)} · contrast ${isFinite(ratio) ? ratio.toFixed(2) : "–"}` + (R.stale ? ' · <span class="stale">settings changed</span>' : "");
+  el.title = "contrast = (patch − wafer) / (silica − wafer), mean over flat interiors";
+}
+
+// ============================================================================ tab 04: export
+let DL = null; const inViewer = !!(window.claude && window.claude.use);
+if (inViewer) window.claude.use("downloads").then((d) => { DL = d; }).catch(() => {});
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function zipOne(name, bytes) {
+  let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8); c = (c ^ 0xffffffff) >>> 0;
+  const nb = new TextEncoder().encode(name), L = 30 + nb.length, C = 46 + nb.length, out = new Uint8Array(L + bytes.length + C + 22), v = new DataView(out.buffer);
+  v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint32(14, c, true); v.setUint32(18, bytes.length, true); v.setUint32(22, bytes.length, true); v.setUint16(26, nb.length, true); out.set(nb, 30); out.set(bytes, L);
+  const o = L + bytes.length; v.setUint32(o, 0x02014b50, true); v.setUint16(o + 4, 20, true); v.setUint16(o + 6, 20, true); v.setUint32(o + 16, c, true); v.setUint32(o + 20, bytes.length, true); v.setUint32(o + 24, bytes.length, true); v.setUint16(o + 28, nb.length, true); out.set(nb, o + 46);
+  const e = o + C; v.setUint32(e, 0x06054b50, true); v.setUint16(e + 8, 1, true); v.setUint16(e + 10, 1, true); v.setUint32(e + 12, C, true); v.setUint32(e + 16, o, true);
+  return out;
+}
+async function download(name, blob) {
+  if (inViewer) {
+    if (!DL) { setStage("Saving files is not available in this view. Open the HTML file from disk to export.", null); return; }
+    let fn = name, data = blob;
+    if (!/\.(png|json|txt|csv|zip|html)$/i.test(name)) { fn = name + ".zip"; data = new Blob([zipOne(name, new Uint8Array(await blob.arrayBuffer()))], { type: "application/zip" }); }
+    try { await DL.save({ filename: fn, data }); setStage("Saved " + fn, null); } catch (e) { if (e && e.code !== "declined") setStage("Could not save " + fn + " (" + (e.code || e.message) + ")", null); }
+    return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+// baseline TIFF (8-bit or 32-bit float greyscale) carrying the pixel size in nm in the form ImageJ / Fiji reads:
+// X/YResolution = pixels per nm, ResolutionUnit none, and "unit=nm" in an ImageJ image description
+function tiff(arr, w, h, bits, pxNm) {
+  const bpp = bits / 8, desc = new TextEncoder().encode(`ImageJ=1.54f\nunit=nm\n${bits === 8 ? "min=0.0\nmax=255.0\n" : ""}\0`);
+  const nt = bits === 32 ? 14 : 13, ifd = 8, ifdEnd = ifd + 2 + nt * 12 + 4, descOff = ifdEnd, ratOff = descOff + desc.length + (desc.length & 1), dataOff = ratOff + 16;
+  const buf = new ArrayBuffer(dataOff + w * h * bpp), v = new DataView(buf), u8 = new Uint8Array(buf);
+  v.setUint16(0, 0x4949); v.setUint16(2, 42, true); v.setUint32(4, ifd, true); v.setUint16(ifd, nt, true);
+  const tags = [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 1, bits], [259, 3, 1, 1], [262, 3, 1, 1], [270, 2, desc.length, descOff], [273, 4, 1, dataOff], [277, 3, 1, 1], [278, 4, 1, h], [279, 4, 1, w * h * bpp],
+    [282, 5, 1, ratOff], [283, 5, 1, ratOff + 8], [296, 3, 1, 1]];
+  if (bits === 32) tags.push([339, 3, 1, 3]);
+  tags.forEach(([t, ty, n, val], k) => { const o = ifd + 2 + k * 12; v.setUint16(o, t, true); v.setUint16(o + 2, ty, true); v.setUint32(o + 4, n, true); if (ty === 3) v.setUint16(o + 8, val, true); else v.setUint32(o + 8, val, true); });
+  v.setUint32(ifd + 2 + nt * 12, 0, true);
+  u8.set(desc, descOff);
+  const den = 1000000, num = Math.max(1, Math.round(den / pxNm)); // pixels per nm as num/den
+  v.setUint32(ratOff, num, true); v.setUint32(ratOff + 4, den, true); v.setUint32(ratOff + 8, num, true); v.setUint32(ratOff + 12, den, true);
+  if (bits === 32) new Float32Array(buf, dataOff, w * h).set(arr); else u8.set(arr, dataOff);
+  return new Blob([buf], { type: "image/tiff" });
+}
+function tiffFloat(arr, w, h) { return tiff(arr, w, h, 32, result.px); }
+function export8bitTIFF() {
+  if (!result || !display) return; const R = result, d = imgOff.getContext("2d").getImageData(0, 0, R.nx, R.ny).data, a = new Uint8Array(R.nx * R.ny);
+  for (let i = 0; i < a.length; i++) a[i] = d[4 * i];
+  download(`SEM_${S.detector}_8bit_scaled_${stamp()}.tif`, tiff(a, R.nx, R.ny, 8, R.px)); saveCompanions();
+}
+function stamp() { const R = result; return `${R.params.kV}kV_${fmt(R.px).replace(".", "p")}nmpx_${R.nx}x${R.ny}`; }
+function exportPNG(caption) {
+  if (!result || !display) return;
+  const src = imgOff, R = result;
+  saveCompanions();
+  if (!caption) { src.toBlob((b) => download(`SEM_${S.detector}_${stamp()}.png`, b)); return; }
+  const cap = 54, c = document.createElement("canvas"); c.width = src.width; c.height = src.height + cap; const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0);
+  const fov = R.nx * R.px, nice = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter((v) => v <= fov / 4).pop() || 10, L = nice / R.px;
+  g.fillStyle = "#fff"; g.fillRect(20, src.height - 28, L, 6); g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(lenTxt(nice), 20 + L / 2, src.height - 36);
+  g.fillStyle = "#111"; g.textAlign = "left"; g.font = "12px sans-serif";
+  const P = R.params, y = yields(P.kV);
+  g.fillText(`${{ inlens: "In-lens SE", bse: "BSE", class: "Material map", height: "Height map" }[S.detector]}, ${P.kV} kV, ${S.current} pA, ${S.dwell} µs/px, probe ${S.probeEff} nm, ${P.alpha} mrad, ${fmt(R.px)} nm/px. 3D Monte Carlo, ${P.Ntr} trajectories/px${S.noise ? ", Poisson noise" : ""}.`, 8, src.height + 20);
+  g.fillText(`SE yields silica ${y[0].toFixed(2)}, ${P.patchMat} ${y[1].toFixed(2)}, Si ${y[3].toFixed(2)}; particle at +${S.V} V. Patch edge: ${FIELDS.edge.opts.find((o) => o[0] === P.edge)[1].toLowerCase()}. Linear grey scale (${S.lo}–${S.hi} percentile). Simulation, not a measurement.`, 8, src.height + 40);
+  c.toBlob((b) => download(`SEM_${S.detector}_caption_${stamp()}.png`, b));
+}
+function exportTIFF(kind) {
+  if (!result || !display) return; const R = result;
+  const arr = { se: display.se, bse: display.bse, cse: display.cse, cbse: display.cbse }[kind];
+  download(`SEM_${{ se: "inlens_expected_yield", bse: "bse_expected_fraction", cse: "inlens_counts", cbse: "bse_counts" }[kind]}_${stamp()}.tif`, tiffFloat(arr, R.nx, R.ny)); saveCompanions();
+}
+function exportTruthPNG() {
+  const R = result; if (!R || !R.truth) return; const c = document.createElement("canvas"); c.width = R.nx; c.height = R.ny;
+  const g = c.getContext("2d"), id = g.createImageData(R.nx, R.ny); for (let i = 0; i < R.nx * R.ny; i++) { const v = [0, 128, 255][R.truth.cls[i]]; id.data[4 * i] = id.data[4 * i + 1] = id.data[4 * i + 2] = v; id.data[4 * i + 3] = 255; }
+  g.putImageData(id, 0, 0); c.toBlob((b) => download(`SEM_truth_material_${stamp()}.png`, b)); saveCompanions();
+}
+function exportTruthTIFF() { const R = result; if (!R || !R.truth) return; download(`SEM_truth_height_nm_${stamp()}.tif`, tiffFloat(R.truth.hgt, R.nx, R.ny)); saveCompanions(); }
+function exportComponents() {
+  if (!result) return; const R = result;
+  download(`SEM_components_10x${R.ny}x${R.nx}_${stamp()}.f32`, new Blob([R.comp.buffer.slice(0)]));
+  const meta = { layout: "float32, 10 channels × ny × nx, row 0 = top", channels: ["SE1 silica", "SE1 patch", "SE1 oxide", "SE1 silicon", "SE2 silica", "SE2 patch", "SE2 oxide", "SE2 silicon", "BSE fraction", "SE escaped (all, no collection)"],
+    units: "keV of energy loss × SE escape probability × detector line of sight, per primary electron (divide by S_bulk / yield to get SE per primary)", nx: R.nx, ny: R.ny, px_nm: R.px, x0_nm: R.x0, y0_nm_top: R.y0,
+    bulk_calibration: R.bulk.map((b, k) => ({ material: ["silica", R.params.patchMat, "oxide", "silicon"][k], S: b.S, S_SE1: b.S1, eta: b.eta })), settings: R.params };
+  download(`SEM_components_${stamp()}.json`, new Blob([JSON.stringify(meta, null, 1)], { type: "application/json" })); saveCompanions();
+}
+function exportSpecimen() { if (!specimen) return; download("specimen.json", new Blob([JSON.stringify({ format: "Patchy Particle SEM specimen", units: "nm", native_oxide_nm: specimen.oxide, particles: specimen.P }, null, 0)], { type: "application/json" })); }
+function saveSettings() { download("sem-settings.json", new Blob([JSON.stringify({ format: "Patchy Particle SEM settings", settings: S, specimen: specimen ? { key: specimen.key, src: specimen.src, layout: specimen.layout } : null }, null, 1)], { type: "application/json" })); }
+// ---- per-core measurements from the patch height map that the simulation used
+// map bins: theta (from the patch axis) in NT rows up to thmax, phi in NPH columns; H = top, B = bottom of the metal (0.01 nm)
+function patchStats(p, pk) {
+  const R = p.R, NT = pk.NT, NPH = pk.NPH, dth = pk.thmax / NT, dph = 2 * Math.PI / NPH, H = pk.H, B = pk.B, ED = pk.ED;
+  let area = 0, contact = 0, vol = 0, tmax = 0, cA = 0, cT = 0, e1A = 0, e1T = 0, e2A = 0, e2T = 0;
+  for (let a = 0; a < NT; a++) {
+    const th = (a + 0.5) * dth, dO = Math.sin(th) * dth * dph, dA = R * R * dO;
+    for (let b = 0; b < NPH; b++) {
+      const k = a * NPH + b, h = H[k]; if (!h) continue;
+      const top = h * 0.01, bot = B ? B[k] * 0.01 : 0, t = top - bot, ed = ED[k] * 0.25;
+      area += dA; if (bot < 0.05) contact += dA;
+      vol += ((R + top) ** 3 - (R + bot) ** 3) / 3 * dO;
+      if (t > tmax) tmax = t;
+      if (th * R < 3) { cA += dA; cT += t * dA; }
+      if (ed <= 5) { e1A += dA; e1T += t * dA; } else if (ed <= 10) { e2A += dA; e2T += t * dA; }
+    }
+  }
+  // rim length: marching squares on the covered / uncovered mask, lengths measured on the core surface
+  const on = (a, b) => a < NT && H[a * NPH + ((b + NPH) % NPH)] > 0 ? 1 : 0;
+  const seg = (t0, f0, t1, f1) => { const tm = 0.5 * (t0 + t1) * dth; return R * Math.hypot((t1 - t0) * dth, Math.sin(tm) * (f1 - f0) * dph); };
+  let per = 0;
+  for (let a = 0; a < NT - 1; a++) for (let b = 0; b < NPH; b++) {
+    const c0 = on(a, b), c1 = on(a, b + 1), c2 = on(a + 1, b + 1), c3 = on(a + 1, b), n = c0 + c1 + c2 + c3; if (n === 0 || n === 4) continue;
+    const E = []; // edge midpoints in (row, column) units where the mask changes
+    if (c0 !== c1) E.push([a, b + 0.5]); if (c1 !== c2) E.push([a + 0.5, b + 1]); if (c2 !== c3) E.push([a + 1, b + 0.5]); if (c3 !== c0) E.push([a + 0.5, b]);
+    if (E.length === 2) per += seg(E[0][0], E[0][1], E[1][0], E[1][1]);
+    else if (E.length === 4) per += seg(E[0][0], E[0][1], E[3][0], E[3][1]) + seg(E[1][0], E[1][1], E[2][0], E[2][1]);
+  }
+  const cov = area / (4 * Math.PI * R * R), thEq = Math.acos(1 - 2 * cov);
+  return { cov, contact: contact / (4 * Math.PI * R * R), thEq, area, per, perSmooth: 2 * Math.PI * R * Math.sin(thEq), vol,
+    tC: cA ? cT / cA : NaN, tMean: area ? vol / area : NaN, tMax: tmax, tE1: e1A ? e1T / e1A : NaN, tE2: e2A ? e2T / e2A : NaN };
+}
+function coreRecord(p, i, pk, roi) {
+  const inside = p.x - p.R >= roi.x0 && p.x + p.R <= roi.x1 && p.y - p.R >= roi.y0 && p.y + p.R <= roi.y1;
+  const r = { n: i + 1, x: p.x, y: p.y, ix: (p.x - roi.x0) / roi.px, iy: (roi.y1 - p.y) / roi.px, R: p.R, inside, pat: !!p.pat };
+  if (p.pat) {
+    r.tilt = Math.acos(clamp(p.e[2], -1, 1)) * 180 / Math.PI; r.az = ((Math.atan2(p.e[1], p.e[0]) * 180 / Math.PI) + 360) % 360; r.covSet = (1 - p.ct) / 2;
+    if (pk) r.st = patchStats(p, pk);
+  }
+  return r;
+}
+function coresCSV(R) {
+  const f = (v, d) => v == null || !isFinite(v) ? "" : v.toFixed(d), rho = R.params.rhoPatch;
+  const head = ["particle", "x_nm", "y_nm", "x_px", "y_px", "core_diameter_nm", "fully_in_image", "has_patch", "patch_axis_tilt_deg", "patch_axis_azimuth_deg",
+    "coverage_set", "coverage", "contact_coverage", "cap_half_angle_deg", "patch_area_on_core_nm2", "perimeter_nm", "perimeter_smooth_cap_nm", "rim_roughness",
+    "volume_nm3", "mass_fg", "thickness_centre_nm", "thickness_mean_nm", "thickness_max_nm", "thickness_edge_0to5nm", "thickness_edge_5to10nm"];
+  const rows = [head.join(",")];
+  for (const c of R.cores) {
+    const s = c.st || null, v = [c.n, f(c.x, 1), f(c.y, 1), f(c.ix, 1), f(c.iy, 1), f(2 * c.R, 1), c.inside ? "yes" : "no", c.pat ? "yes" : "no"];
+    if (c.pat && s) v.push(f(c.tilt, 1), f(c.az, 1), f(c.covSet, 4), f(s.cov, 4), f(s.contact, 4), f(s.thEq * 180 / Math.PI, 2), f(s.area, 0), f(s.per, 1), f(s.perSmooth, 1), f(s.per / s.perSmooth, 3),
+      f(s.vol, 0), f(s.vol * rho * 1e-6, 4), f(s.tC, 2), f(s.tMean, 2), f(s.tMax, 2), f(s.tE1, 2), f(s.tE2, 2));
+    else for (let k = 8; k < head.length; k++) v.push("");
+    rows.push(v.join(","));
+  }
+  return rows.join("\r\n") + "\r\n";
+}
+function numberedPNG(R) {
+  return new Promise((res) => {
+    const rpx = Math.min(...R.cores.map((c) => c.R)) / R.px, s = Math.max(1, Math.min(Math.ceil(28 / Math.max(rpx, 1)), Math.floor(4096 / Math.max(R.nx, R.ny)) || 1));
+    const c = document.createElement("canvas"); c.width = R.nx * s; c.height = R.ny * s; const g = c.getContext("2d");
+    g.imageSmoothingEnabled = false; g.drawImage(imgOff, 0, 0, c.width, c.height);
+    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+    for (const k of R.cores) {
+      // label at the centre of the visible part of the core
+      const x0 = Math.max(0, k.ix - k.R / R.px), x1 = Math.min(R.nx, k.ix + k.R / R.px), y0 = Math.max(0, k.iy - k.R / R.px), y1 = Math.min(R.ny, k.iy + k.R / R.px);
+      if (x1 <= x0 || y1 <= y0) continue;
+      const fs = clamp(Math.min(0.55 * k.R / R.px, 0.6 * (x1 - x0), 0.6 * (y1 - y0)) * s, 10, 64);
+      g.font = `700 ${Math.round(fs)}px sans-serif`; g.lineWidth = Math.max(2, fs / 6);
+      const tx = (x0 + x1) / 2 * s, ty = (y0 + y1) / 2 * s, t = String(k.n) + (k.pat ? "" : "°");
+      g.strokeStyle = "#000"; g.strokeText(t, tx, ty); g.fillStyle = "#fff"; g.fillText(t, tx, ty);
+    }
+    c.toBlob(res);
+  });
+}
+async function saveCompanions() {
+  const R = result; if (!R || !R.cores || !R.cores.length) return;
+  await download(`SEM_particles_numbered_${stamp()}.png`, await numberedPNG(R));
+  await download(`SEM_particles_${stamp()}.csv`, new Blob([coresCSV(R)], { type: "text/csv" }));
+}
+const EXPORTS = [
+  ["PNG as shown", "8-bit greyscale of the selected detector, linear between the black and white levels, one pixel per scan pixel.", () => exportPNG(false), "img"],
+  ["PNG with scale bar and caption", "The same image with a scale bar and a two-line caption listing the instrument settings.", () => exportPNG(true), "img"],
+  ["8-bit TIFF with scale (ImageJ)", "The image as shown, 8-bit greyscale, with the pixel size in nm stored so that ImageJ / Fiji sets the scale automatically on opening.", export8bitTIFF, "img"],
+  ["Particle numbers and patch measurements (PNG + CSV)", "Saved automatically with every image. The image with each core's number on it (° = core without a patch), and a table with each core in the image: position, size, and for patched cores the measured coverage, rim length, volume, mass and thicknesses.", saveCompanions, "img"],
+  ["In-lens expected yield (TIFF)", "32-bit float, SE per primary electron before shot noise.", () => exportTIFF("se"), "img"],
+  ["In-lens counts (TIFF)", "32-bit float, detected electrons per pixel at the set dose, with Poisson noise if switched on.", () => exportTIFF("cse"), "img"],
+  ["BSE fraction (TIFF)", "32-bit float, backscattered electrons per primary.", () => exportTIFF("bse"), "img"],
+  ["BSE counts (TIFF)", "32-bit float, detected backscattered electrons per pixel at the set dose.", () => exportTIFF("cbse"), "img"],
+  ["Ground truth, material (PNG)", "Black wafer, grey silica, white patch metal, seen from straight above.", exportTruthPNG, "truth"],
+  ["Ground truth, height (TIFF)", "32-bit float, height of the top surface above the wafer in nm.", exportTruthTIFF, "truth"],
+  ["All Monte Carlo components (raw + JSON)", "The ten raw channels (SE1/SE2 per material, BSE) and a JSON file with calibration and settings, for your own analysis.", exportComponents, "img"],
+  ["Specimen (JSON)", "Core positions, radii and patch axes of the current specimen.", exportSpecimen, "spec"],
+  ["Settings (JSON)", "All current settings and the current specimen layout (including rotated or dilated cores), to load again later from the menu.", saveSettings, "always"],
+];
+function buildExports() {
+  const box = $("exportCards");
+  EXPORTS.forEach(([t, d, fn, need], k) => {
+    const c = document.createElement("div"); c.className = "card";
+    c.innerHTML = `<b>${t}</b><p>${d}</p>`; const b = document.createElement("button"); b.className = "btn sm"; b.type = "button"; b.textContent = "Save"; b.id = "ex" + k; b.onclick = fn; c.appendChild(b); box.appendChild(c);
+  });
+  box.insertAdjacentHTML("beforeend", '<p class="exnote">In the shared web view, TIFF and raw files arrive zipped, and you confirm each save. Opened from disk, files download directly.</p>');
+}
+function updateExports() {
+  const R = result, img = !!(R && display && R.done), truth = !!(R && R.truth);
+  EXPORTS.forEach(([, , , need], k) => { $("ex" + k).disabled = need === "img" ? !img : need === "truth" ? !truth : need === "spec" ? !specimen : false; });
+  $("exportState").innerHTML = !R ? "No image yet. Run a simulation first; specimen and settings can be saved any time."
+    : !R.done ? "A run is in progress or was cancelled. Image exports unlock when a run finishes."
+    : `Image ${R.nx} × ${R.ny} px at ${fmt(R.px)} nm/px, ${R.params.kV} kV.` + (R.stale ? ' <span class="stale">Settings changed since this run; the exports show the last run (instant settings are applied).</span>' : "");
+}
+
+// ============================================================================ tabs, menu, wiring
+const TABS = [["spec", "tabSpec", "viewSpec"], ["edge", "tabEdge", "viewEdge"], ["img", "tabImg", "viewImg"], ["export", "tabExport", "viewExport"]];
+function showTab(t) {
+  for (const [k, tab, view] of TABS) { $(tab).setAttribute("aria-selected", k === t); $(view).hidden = k !== t; }
+  if (t === "spec") { if (!specimen) ensureSpecimen().catch(showError); specV.changed(); schedulePreview(); }
+  if (t === "edge") { const d = $("sec_Patchsurface"); if (d && !d.open) d.open = true; if (demoDirty || !demo) runDemo(); planV.changed(); xsV.changed(); }
+  if (t === "img") imgV.changed();
+  if (t === "export") updateExports();
+}
+for (const [k, tab] of TABS) $(tab).onclick = () => showTab(k);
+// ---- simulate dialog: pixel size and trajectories, with image size and time estimate
+const PX_CHOICES = [0.5, 1, 1.12, 2, 3.9];
+function simUpdate() {
+  const px = Math.max(0.05, +$("simPx").value || S.px), N = Math.max(1, Math.round(+$("simNtr").value || S.Ntr)), e = estimate(px, N);
+  $("simArea").textContent = `Scan area ${fmt(e.W)} × ${fmt(e.H)} nm, as set on the Specimen tab.`;
+  $("simOut").innerHTML = `Image: ${e.nx} × ${e.ny} px at ${fmt(px)} nm/px<br>${fmtBig(e.tr)} trajectories (${N} per pixel)<br>Estimated time: ≈ ${fmtT(e.t)}${rateMeasured ? " (from the speed of your last run)" : " (rough guess; it gets better after the first run)"}`;
+  document.querySelectorAll("#simPxChips .chip").forEach((b) => b.setAttribute("aria-pressed", String(Math.abs(+b.dataset.px - px) < 1e-6)));
+}
+PX_CHOICES.forEach((v) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.px = v; b.textContent = v + " nm"; b.onclick = () => { $("simPx").value = v; simUpdate(); }; $("simPxChips").insertBefore(b, $("simPx")); });
+$("simPx").oninput = simUpdate; $("simNtr").oninput = simUpdate;
+for (const [id, k] of [["simPx", "px"], ["simNtr", "Ntr"], ["simCollK", "collK"], ["simSeed", "mcSeed"]]) { const el = $(id), lab = document.querySelector(`label[for="${id}"]`); const t = (lab.title ? lab.title + "\n" : "") + defaultText(k); lab.title = t; el.title = t; }
+function openSim() { if (running) return; $("simPx").value = S.px; $("simNtr").value = S.Ntr; $("simCollK").value = S.collK; $("simSeed").value = S.mcSeed; simUpdate(); $("dlgSim").showModal(); $("simGo").focus(); }
+$("simCancel").onclick = $("simX").onclick = () => $("dlgSim").close();
+$("simGo").onclick = () => {
+  const px = Math.max(0.05, +$("simPx").value || S.px), N = Math.max(1, Math.round(+$("simNtr").value || S.Ntr)), e = estimate(px, N);
+  setField("px", +px.toFixed(4)); setField("nx", e.nx); setField("ny", e.ny); setField("Ntr", N); setField("collK", Math.max(8, Math.round(+$("simCollK").value || S.collK))); setField("mcSeed", Math.max(0, Math.round(+$("simSeed").value || 0))); persist(); updateHud(); specV.changed();
+  $("dlgSim").close(); runSimulation();
+};
+$("btnRun").onclick = () => openSim();
+$("btnCancel").onclick = () => { cancelled = true; resetPool(); running = false; $("btnRun").disabled = false; $("btnCancel").disabled = true; setStage("Cancelled", 0); $("eta").textContent = ""; updateExports(); };
+const menu = $("menu");
+function openMenu(o) { menu.hidden = !o; $("btnMenu").setAttribute("aria-expanded", o); }
+$("btnMenu").onclick = (e) => { e.stopPropagation(); openMenu(menu.hidden); };
+document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) openMenu(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") openMenu(false); if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !$("dlgSim").open) openSim(); });
+$("mAbout").onclick = () => { openMenu(false); $("dlgAbout").showModal(); };
+$("aboutClose").onclick = () => $("dlgAbout").close();
+$("mSave").onclick = () => { openMenu(false); saveSettings(); };
+$("mLoad").onclick = () => { openMenu(false); $("fileSettings").click(); };
+$("mSpecimen").onclick = () => { openMenu(false); $("fileSpecimen").click(); };
+function restoreDefaults() {
+  if (rot) { rot = null; }
+  clearTimeout(genTimer); genSerial++;
+  for (const k in FIELDS) setField(k, FIELDS[k].def);
+  try { localStorage.removeItem("pps_specimen"); } catch (e) {}
+  persist(); undoStack = []; sel = -1;
+  setSpecimen(defaultLayout(), "default", "default"); patchCache.clear(); specFitted = false;
+  restoring = true; afterChange(Object.keys(FIELDS)); restoring = false; specimenReady(); fitScanToSpecimen();
+  setStage("Default specimen and settings restored", 1);
+}
+$("mReset").onclick = () => { openMenu(false); restoreDefaults(); };
+function applyTheme(t) { document.documentElement.dataset.theme = t; $("mTheme").firstChild.textContent = t === "dark" ? "Light mode " : "Dark mode "; $("mThemeK").textContent = t; readTheme(); specV.changed(); planV.changed(); xsV.changed(); try { localStorage.setItem("pps_theme", t); } catch (e) {} }
+$("mTheme").onclick = () => applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+function loadSpecimenData(P, name) {
+  rot = null; sel = -1; undoStack = [];
+  setSpecimen(toLayout(P), "file:" + name + ":" + Date.now(), "imported"); patchCache.clear(); specFitted = false; storeSpecimen(); markStale(); specimenReady(); fitScanToSpecimen();
+}
+$("fileSettings").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()), s = j.settings || j; const ks = []; for (const k in s) if (FIELDS[k]) { setField(k, s[k]); ks.push(k); } persist(); if (j.specimen && j.specimen.layout) { rot = null; sel = -1; undoStack = []; setSpecimen(j.specimen.layout, j.specimen.key || ("file:" + f.name), j.specimen.src === "default" ? "default" : "imported"); patchCache.clear(); storeSpecimen(); specimenReady(); } restoring = !!(j.specimen && j.specimen.layout); afterChange(ks); restoring = false; setStage("Settings loaded from " + f.name, 0); } catch (err) { showError(err); } e.target.value = ""; };
+$("fileSpecimen").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { loadSpecimenData(parseParticlesText(await f.text()), f.name); showTab("spec"); } catch (err) { showError(err); } e.target.value = ""; };
+$("bFitSpec").onclick = () => fitScanToSpecimen();
+function fitScanToSpecimen() {
+  if (!specimen || !specimen.P.length) return;
+  const m = 50, b = specBounds(), px = S.px;
+  const nx = Math.max(16, Math.ceil((b.x1 - b.x0 + 2 * m) / px)), ny = Math.max(16, Math.ceil((b.y1 - b.y0 + 2 * m) / px));
+  setField("x0", +(b.x0 - m).toFixed(2)); setField("y0", +(b.y1 + m).toFixed(2)); setField("nx", nx); setField("ny", ny);
+  roiDone(); specV.changed(); fitSpecimen();
+}
+$("bFitRoi").onclick = () => fitRoi();
+$("bDilate").onclick = () => dilate();
+$("bUndo").onclick = () => undoEdit();
+$("bRotate").onclick = () => toggleRotate();
+$("bDeselect").onclick = () => selectCore(-1);
+$("selTilt").onchange = $("selAz").onchange = () => anglesToAxis();
+$("bFitImg").onclick = () => fitImg();
+$("b11Img").onclick = () => { if (!result) return; imgV.k = 1; imgV.cx = result.nx / 2; imgV.cy = result.ny / 2; imgV.changed(); };
+$("bFitEdge").onclick = () => { planV.o.fit(planV); fitXS(xsV); };
+
+// ============================================================================ start
+let theme = "dark"; try { theme = localStorage.getItem("pps_theme") || "dark"; } catch (e) {}
+buildControls(); buildExports();
+$("bRestore").onclick = () => restoreDefaults();
+let saved = null; try { saved = JSON.parse(localStorage.getItem("pps_settings") || "null"); } catch (e) {}
+if (saved && !(saved._v >= 4)) { saved = null; try { localStorage.removeItem("pps_specimen"); } catch (e) {} }   // start this version from the defaults
+for (const k in FIELDS) setField(k, saved && k in saved ? saved[k] : FIELDS[k].def);
+syncPresets();
+applyTheme(theme);
+startPool(); aux = makeWorkers(1);
+updateHud(); updateExports(); renderImage();
+// the scan area starts fitted to the specimen (also replaces the scan area of the earlier fixed default)
+const oldWhole = !!saved && saved.px === 1 && saved.nx === 3383 && saved.ny === 2811;   // earlier default: whole specimen at 1 nm/px
+if (oldWhole) setField("px", FIELDS.px.def);
+const autoFitRoi = !saved || oldWhole || (saved.x0 === 887.5 && saved.y0 === 2110 && saved.nx === 1025 && saved.ny === 820);
+ensureSpecimen().then(() => { if (autoFitRoi) fitScanToSpecimen(); }).catch(showError);
+window.PPS = { S, setField, runSimulation, openSim, get result() { return result; }, get display() { return display; }, get demo() { return demo; }, get specimen() { return specimen; }, postProcess, showTab, setFocusKey, afterChange, selectCore, toggleRotate, rotateBy, dilate, undoEdit, restoreDefaults, specV, imgV, planV, xsV };
+</script>
