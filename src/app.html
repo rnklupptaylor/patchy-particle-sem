@@ -1217,7 +1217,7 @@ async function runSimulation() {
     // 5) image rows
     const comp = new Float32Array(10 * ny * nx);
     const dimsChanged = !result || result.nx !== nx || result.ny !== ny;
-    result = { comp, nx, ny, px, x0: X0, y0: Y0, bulk, rowsDone: new Uint8Array(ny), truth: null, params: { ...S }, stale: false, kV: S.kV, done: false, cores: coreStats };
+    result = { id: timeId(), comp, nx, ny, px, x0: X0, y0: Y0, bulk, rowsDone: new Uint8Array(ny), truth: null, params: { ...S }, stale: false, kV: S.kV, done: false, cores: coreStats };
     const RB = Math.max(1, Math.round(150000 / (nx * S.Ntr))), jobs = [];
     for (let j = 0; j < ny; j += RB) jobs.push({ x0: X0, y0: Y0, px, nx, j0: j, j1: Math.min(ny, j + RB), N: S.Ntr, E0: S.kV, fwhm: S.fwhm, alpha: S.alpha * 1e-3, zf: S.focus, seed: S.mcSeed });
     const order = []; const st = Math.max(1, Math.floor(jobs.length / 8)); for (let o = 0; o < st; o++) for (let k = o; k < jobs.length; k += st) order.push(jobs[k]);
@@ -1369,14 +1369,20 @@ function tiffFloat(arr, w, h) { return tiff(arr, w, h, 32, result.px); }
 function export8bitTIFF() {
   if (!result || !display) return; const R = result, d = imgOff.getContext("2d").getImageData(0, 0, R.nx, R.ny).data, a = new Uint8Array(R.nx * R.ny);
   for (let i = 0; i < a.length; i++) a[i] = d[4 * i];
-  download(`SEM_${S.detector}_8bit_scaled_${stamp()}.tif`, tiff(a, R.nx, R.ny, 8, R.px)); saveCompanions();
+  download(fname(DET_TAG[S.detector] + "_8bit", "tif"), tiff(a, R.nx, R.ny, 8, R.px)); saveCompanions();
 }
-function stamp() { const R = result; return `${R.params.kV}kV_${fmt(R.px).replace(".", "p")}nmpx_${R.nx}x${R.ny}`; }
+// file names: PPS_<run date-time>_<kV>_<nm/px>_<content>.<ext>, short and unique (a repeat in this session gets -2, -3 ...)
+const pad2 = (n) => String(n).padStart(2, "0");
+function timeId(d = new Date()) { return `${pad2(d.getFullYear() % 100)}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`; }
+const usedNames = new Set();
+function uniq(name) { let n = name, k = 2; const dot = name.lastIndexOf("."); while (usedNames.has(n)) n = name.slice(0, dot) + "-" + k++ + name.slice(dot); usedNames.add(n); return n; }
+const DET_TAG = { inlens: "SE", bse: "BSE", class: "material", height: "height" };
+function fname(what, ext) { const R = result; return uniq(`PPS_${R.id}_${R.params.kV}kV_${+R.px.toFixed(2)}nm_${what}.${ext}`); }
 function exportPNG(caption) {
   if (!result || !display) return;
   const src = imgOff, R = result;
   saveCompanions();
-  if (!caption) { src.toBlob((b) => download(`SEM_${S.detector}_${stamp()}.png`, b)); return; }
+  if (!caption) { src.toBlob((b) => download(fname(DET_TAG[S.detector], "png"), b)); return; }
   const cap = 54, c = document.createElement("canvas"); c.width = src.width; c.height = src.height + cap; const g = c.getContext("2d");
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0);
   const fov = R.nx * R.px, nice = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter((v) => v <= fov / 4).pop() || 10, L = nice / R.px;
@@ -1385,29 +1391,29 @@ function exportPNG(caption) {
   const P = R.params, y = yields(P.kV);
   g.fillText(`${{ inlens: "In-lens SE", bse: "BSE", class: "Material map", height: "Height map" }[S.detector]}, ${P.kV} kV, ${S.current} pA, ${S.dwell} µs/px, probe ${S.probeEff} nm, ${P.alpha} mrad, ${fmt(R.px)} nm/px. 3D Monte Carlo, ${P.Ntr} trajectories/px${S.noise ? ", Poisson noise" : ""}.`, 8, src.height + 20);
   g.fillText(`SE yields silica ${y[0].toFixed(2)}, ${P.patchMat} ${y[1].toFixed(2)}, Si ${y[3].toFixed(2)}; particle at +${S.V} V. Patch edge: ${FIELDS.edge.opts.find((o) => o[0] === P.edge)[1].toLowerCase()}. Linear grey scale (${S.lo}–${S.hi} percentile). Simulation, not a measurement.`, 8, src.height + 40);
-  c.toBlob((b) => download(`SEM_${S.detector}_caption_${stamp()}.png`, b));
+  c.toBlob((b) => download(fname(DET_TAG[S.detector] + "_scalebar", "png"), b));
 }
 function exportTIFF(kind) {
   if (!result || !display) return; const R = result;
   const arr = { se: display.se, bse: display.bse, cse: display.cse, cbse: display.cbse }[kind];
-  download(`SEM_${{ se: "inlens_expected_yield", bse: "bse_expected_fraction", cse: "inlens_counts", cbse: "bse_counts" }[kind]}_${stamp()}.tif`, tiffFloat(arr, R.nx, R.ny)); saveCompanions();
+  download(fname({ se: "SE_yield", bse: "BSE_fraction", cse: "SE_counts", cbse: "BSE_counts" }[kind], "tif"), tiffFloat(arr, R.nx, R.ny)); saveCompanions();
 }
 function exportTruthPNG() {
   const R = result; if (!R || !R.truth) return; const c = document.createElement("canvas"); c.width = R.nx; c.height = R.ny;
   const g = c.getContext("2d"), id = g.createImageData(R.nx, R.ny); for (let i = 0; i < R.nx * R.ny; i++) { const v = [0, 128, 255][R.truth.cls[i]]; id.data[4 * i] = id.data[4 * i + 1] = id.data[4 * i + 2] = v; id.data[4 * i + 3] = 255; }
-  g.putImageData(id, 0, 0); c.toBlob((b) => download(`SEM_truth_material_${stamp()}.png`, b)); saveCompanions();
+  g.putImageData(id, 0, 0); c.toBlob((b) => download(fname("truth_material", "png"), b)); saveCompanions();
 }
-function exportTruthTIFF() { const R = result; if (!R || !R.truth) return; download(`SEM_truth_height_nm_${stamp()}.tif`, tiffFloat(R.truth.hgt, R.nx, R.ny)); saveCompanions(); }
+function exportTruthTIFF() { const R = result; if (!R || !R.truth) return; download(fname("truth_height", "tif"), tiffFloat(R.truth.hgt, R.nx, R.ny)); saveCompanions(); }
 function exportComponents() {
   if (!result) return; const R = result;
-  download(`SEM_components_10x${R.ny}x${R.nx}_${stamp()}.f32`, new Blob([R.comp.buffer.slice(0)]));
+  download(fname(`raw_10x${R.ny}x${R.nx}`, "f32"), new Blob([R.comp.buffer.slice(0)]));
   const meta = { layout: "float32, 10 channels × ny × nx, row 0 = top", channels: ["SE1 silica", "SE1 patch", "SE1 oxide", "SE1 silicon", "SE2 silica", "SE2 patch", "SE2 oxide", "SE2 silicon", "BSE fraction", "SE escaped (all, no collection)"],
     units: "keV of energy loss × SE escape probability × detector line of sight, per primary electron (divide by S_bulk / yield to get SE per primary)", nx: R.nx, ny: R.ny, px_nm: R.px, x0_nm: R.x0, y0_nm_top: R.y0,
     bulk_calibration: R.bulk.map((b, k) => ({ material: ["silica", R.params.patchMat, "oxide", "silicon"][k], S: b.S, S_SE1: b.S1, eta: b.eta })), settings: R.params };
-  download(`SEM_components_${stamp()}.json`, new Blob([JSON.stringify(meta, null, 1)], { type: "application/json" })); saveCompanions();
+  download(fname("raw", "json"), new Blob([JSON.stringify(meta, null, 1)], { type: "application/json" })); saveCompanions();
 }
-function exportSpecimen() { if (!specimen) return; download("specimen.json", new Blob([JSON.stringify({ format: "Patchy Particle SEM specimen", units: "nm", native_oxide_nm: specimen.oxide, particles: specimen.P }, null, 0)], { type: "application/json" })); }
-function saveSettings() { download("sem-settings.json", new Blob([JSON.stringify({ format: "Patchy Particle SEM settings", settings: S, specimen: specimen ? { key: specimen.key, src: specimen.src, layout: specimen.layout } : null }, null, 1)], { type: "application/json" })); }
+function exportSpecimen() { if (!specimen) return; download(uniq(`PPS_${timeId()}_specimen.json`), new Blob([JSON.stringify({ format: "Patchy Particle SEM specimen", units: "nm", native_oxide_nm: specimen.oxide, particles: specimen.P }, null, 0)], { type: "application/json" })); }
+function saveSettings() { download(uniq(`PPS_${timeId()}_settings.json`), new Blob([JSON.stringify({ format: "Patchy Particle SEM settings", settings: S, specimen: specimen ? { key: specimen.key, src: specimen.src, layout: specimen.layout } : null }, null, 1)], { type: "application/json" })); }
 // ---- per-core measurements from the patch height map that the simulation used
 // map bins: theta (from the patch axis) in NT rows up to thmax, phi in NPH columns; H = top, B = bottom of the metal (0.01 nm)
 function patchStats(p, pk) {
@@ -1482,16 +1488,20 @@ function numberedPNG(R) {
     c.toBlob(res);
   });
 }
-async function saveCompanions() {
+const companionsDone = new Set();
+async function saveCompanions(force) {
   const R = result; if (!R || !R.cores || !R.cores.length) return;
-  await download(`SEM_particles_numbered_${stamp()}.png`, await numberedPNG(R));
-  await download(`SEM_particles_${stamp()}.csv`, new Blob([coresCSV(R)], { type: "text/csv" }));
+  // once per run (CSV) and once per run and detector (numbered image): later saves of the same run reuse them
+  const kImg = R.id + "|" + S.detector, kCsv = R.id;
+  if (force) { companionsDone.delete(kImg); companionsDone.delete(kCsv); }   // the export card saves them again on request
+  if (!companionsDone.has(kImg)) { companionsDone.add(kImg); await download(fname("cores_numbered_" + DET_TAG[S.detector], "png"), await numberedPNG(R)); }
+  if (!companionsDone.has(kCsv)) { companionsDone.add(kCsv); await download(fname("cores", "csv"), new Blob([coresCSV(R)], { type: "text/csv" })); }
 }
 const EXPORTS = [
   ["PNG as shown", "8-bit greyscale of the selected detector, linear between the black and white levels, one pixel per scan pixel.", () => exportPNG(false), "img"],
   ["PNG with scale bar and caption", "The same image with a scale bar and a two-line caption listing the instrument settings.", () => exportPNG(true), "img"],
   ["8-bit TIFF with scale (ImageJ)", "The image as shown, 8-bit greyscale, with the pixel size in nm stored so that ImageJ / Fiji sets the scale automatically on opening.", export8bitTIFF, "img"],
-  ["Particle numbers and patch measurements (PNG + CSV)", "Saved automatically with every image. The image with each core's number on it (° = core without a patch), and a table with each core in the image: position, size, and for patched cores the measured coverage, rim length, volume, mass and thicknesses.", saveCompanions, "img"],
+  ["Particle numbers and patch measurements (PNG + CSV)", "Saved automatically with the first image you save from a run. The image with each core's number on it (° = core without a patch), and a table with each core in the image: position, size, and for patched cores the measured coverage, rim length, volume, mass and thicknesses.", saveCompanions, "img"],
   ["In-lens expected yield (TIFF)", "32-bit float, SE per primary electron before shot noise.", () => exportTIFF("se"), "img"],
   ["In-lens counts (TIFF)", "32-bit float, detected electrons per pixel at the set dose, with Poisson noise if switched on.", () => exportTIFF("cse"), "img"],
   ["BSE fraction (TIFF)", "32-bit float, backscattered electrons per primary.", () => exportTIFF("bse"), "img"],
