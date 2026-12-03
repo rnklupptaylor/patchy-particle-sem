@@ -265,6 +265,7 @@ input[type=file] { display: none; }
 
     <section class="pane" id="viewExport" hidden>
       <div class="strip"><span id="exportState">No image yet.</span></div>
+      <div class="strip" id="noMarkNote" hidden><span>Unmarked mode: saved images get no burned-in &ldquo;Simulated image&rdquo; label. The file header still says the image is simulated.</span></div>
       <div class="cards" id="exportCards"></div>
     </section>
 
@@ -1478,7 +1479,62 @@ function zipOne(name, bytes) {
   const e = o + C; v.setUint32(e, 0x06054b50, true); v.setUint16(e + 8, 1, true); v.setUint16(e + 10, 1, true); v.setUint32(e + 12, C, true); v.setUint32(e + 16, o, true);
   return out;
 }
+// ---- marking every exported image as simulated: a burned-in "Simulated image" label on free substrate, and text in the file header
+const SIM_NOTE = "Image simulated by Patchy Particle SEM", SIM_SOFT = "Patchy Particle SEM 1.0";
+function crc32(bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+// PNG: tEXt chunks (Title, Description, Software, Comment) inserted after the header chunk
+async function pngMeta(blob) {
+  const src = new Uint8Array(await blob.arrayBuffer()); if (src[1] !== 0x50 || src[2] !== 0x4e) return blob;
+  const ihdrEnd = 8 + 12 + new DataView(src.buffer).getUint32(8);
+  const chunks = [["Title", "Simulated image"], ["Description", SIM_NOTE + ". Monte Carlo simulation, not a measurement."], ["Software", SIM_SOFT], ["Comment", SIM_NOTE]].map(([k, t]) => {
+    const body = new TextEncoder().encode("tEXt" + k + "\0" + t), out = new Uint8Array(body.length + 8), v = new DataView(out.buffer);
+    v.setUint32(0, body.length - 4); out.set(body, 4); v.setUint32(4 + body.length, crc32(body)); return out; });
+  return new Blob([src.slice(0, ihdrEnd), ...chunks, src.slice(ihdrEnd)], { type: "image/png" });
+}
+// where to put the label: the free patch of bare substrate nearest the bottom-right corner (ground truth if known, else the core discs)
+function wmPlace(R, g, avoid = []) {
+  const nx = R.nx, ny = R.ny, occ = new Uint8Array(nx * ny);
+  if (R.truth) for (let i = 0; i < nx * ny; i++) occ[i] = R.truth.cls[i] ? 1 : 0;
+  else for (const k of R.cores || []) { const r = k.R / R.px + 2; for (let y = Math.max(0, Math.floor(k.iy - r)); y < Math.min(ny, Math.ceil(k.iy + r)); y++) for (let x = Math.max(0, Math.floor(k.ix - r)); x < Math.min(nx, Math.ceil(k.ix + r)); x++) if ((x - k.ix) ** 2 + (y - k.iy) ** 2 < r * r) occ[y * nx + x] = 1; }
+  for (const [ax0, ay0, ax1, ay1] of avoid) for (let y = Math.max(0, ay0); y < Math.min(ny, ay1); y++) for (let x = Math.max(0, ax0); x < Math.min(nx, ax1); x++) occ[y * nx + x] = 1;
+  const W = nx + 1, I = new Float64Array(W * (ny + 1));   // summed-area table
+  for (let y = 0; y < ny; y++) { let row = 0; for (let x = 0; x < nx; x++) { row += occ[y * nx + x]; I[(y + 1) * W + x + 1] = I[y * W + x + 1] + row; } }
+  const sum = (x, y, w, h) => I[(y + h) * W + x + w] - I[y * W + x + w] - I[(y + h) * W + x] + I[y * W + x];
+  const fs0 = clamp(Math.round(0.03 * Math.max(nx, ny)), 12, 40);
+  let best = null;
+  for (let fs = fs0; fs >= Math.min(10, fs0); fs = fs > 10 ? Math.max(10, Math.round(fs * 0.85)) : 9) {
+    g.font = `600 ${fs}px sans-serif`; const pad = Math.ceil(0.35 * fs), w = Math.ceil(g.measureText("Simulated image").width) + 2 * pad, h = Math.ceil(1.25 * fs) + 2 * pad, m = Math.ceil(0.3 * fs);
+    if (w + 2 * m > nx || h + 2 * m > ny) continue;
+    const st = Math.max(1, Math.round(h / 6));
+    for (let y = ny - h - m; y >= m; y -= st) for (let x = nx - w - m; x >= m; x -= st) {
+      const o = sum(x, y, w, h), d = (nx - w - m - x) + (ny - h - m - y);
+      if (!best || o < best.o || (o === best.o && fs === best.fs && d < best.d)) best = { x, y, w, h, fs, pad, o, d };
+      if (o === 0) break;
+    }
+    if (best && best.o === 0) break;
+  }
+  return best;
+}
+// burn the label into a canvas that shows the image at scale s (s output pixels per scan pixel)
+function burnWatermark(g, R, s = 1, avoid) {
+  if (noMark) return;
+  const b = wmPlace(R, g, avoid); if (!b) return;
+  g.save(); g.font = `600 ${Math.round(b.fs * s)}px sans-serif`; g.textAlign = "left"; g.textBaseline = "middle";
+  g.shadowColor = "rgba(0,0,0,0.75)"; g.shadowBlur = Math.max(2, b.fs * s / 6); g.fillStyle = "#fff";
+  g.fillText("Simulated image", (b.x + b.pad) * s, (b.y + b.h / 2) * s); g.restore();
+}
+// unmarked mode: the page address ends in #<code>; only the SHA-256 of the code is stored here
+let noMark = false;
+async function checkMarkCode() {
+  const h = decodeURIComponent(location.hash.slice(1)); let ok = false;
+  if (h && crypto.subtle) try { const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(h))); ok = Array.from(d, (x) => x.toString(16).padStart(2, "0")).join("") === "870bd11103cacff2ce0d8774568fd5889e9259849e666f4dc5fcfa66ebc61176"; } catch (e) { ok = false; }
+  noMark = ok; const n = document.getElementById("noMarkNote"); if (n) n.hidden = !ok;
+}
+window.addEventListener("hashchange", checkMarkCode); checkMarkCode();
+function watermarked(R, avoid) { const c = document.createElement("canvas"); c.width = R.nx; c.height = R.ny; const g = c.getContext("2d"); g.drawImage(imgOff, 0, 0); burnWatermark(g, R, 1, avoid); return c; }
+const scaleBarLen = (R) => { const fov = R.nx * R.px, nice = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter((v) => v <= fov / 4).pop() || 10; return { nice, L: nice / R.px }; };
 async function download(name, blob) {
+  if (/\.png$/i.test(name)) blob = await pngMeta(blob);
   if (inViewer) {
     if (!DL) { setStage("Saving files is not available in this view. Open the HTML file from disk to export.", null); return; }
     let fn = name, data = blob;
@@ -1492,15 +1548,16 @@ async function download(name, blob) {
 // X/YResolution = pixels per nm, ResolutionUnit none, and "unit=nm" in an ImageJ image description
 function tiff(arr, w, h, bits, pxNm) {
   const bpp = bits / 8, desc = new TextEncoder().encode(`ImageJ=1.54f\nunit=nm\n${bits === 8 ? "min=0.0\nmax=255.0\n" : ""}\0`);
-  const nt = bits === 32 ? 14 : 13, ifd = 8, ifdEnd = ifd + 2 + nt * 12 + 4, descOff = ifdEnd, ratOff = descOff + desc.length + (desc.length & 1), dataOff = ratOff + 16;
+  const docN = new TextEncoder().encode(SIM_NOTE + "\0"), soft = new TextEncoder().encode(SIM_SOFT + "\0");
+  const nt = bits === 32 ? 16 : 15, ifd = 8, ifdEnd = ifd + 2 + nt * 12 + 4, descOff = ifdEnd, docOff = descOff + desc.length + (desc.length & 1), softOff = docOff + docN.length + (docN.length & 1), ratOff = softOff + soft.length + (soft.length & 1), dataOff = ratOff + 16;
   const buf = new ArrayBuffer(dataOff + w * h * bpp), v = new DataView(buf), u8 = new Uint8Array(buf);
   v.setUint16(0, 0x4949); v.setUint16(2, 42, true); v.setUint32(4, ifd, true); v.setUint16(ifd, nt, true);
-  const tags = [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 1, bits], [259, 3, 1, 1], [262, 3, 1, 1], [270, 2, desc.length, descOff], [273, 4, 1, dataOff], [277, 3, 1, 1], [278, 4, 1, h], [279, 4, 1, w * h * bpp],
-    [282, 5, 1, ratOff], [283, 5, 1, ratOff + 8], [296, 3, 1, 1]];
+  const tags = [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 1, bits], [259, 3, 1, 1], [262, 3, 1, 1], [269, 2, docN.length, docOff], [270, 2, desc.length, descOff], [273, 4, 1, dataOff], [277, 3, 1, 1], [278, 4, 1, h], [279, 4, 1, w * h * bpp],
+    [282, 5, 1, ratOff], [283, 5, 1, ratOff + 8], [296, 3, 1, 1], [305, 2, soft.length, softOff]];
   if (bits === 32) tags.push([339, 3, 1, 3]);
   tags.forEach(([t, ty, n, val], k) => { const o = ifd + 2 + k * 12; v.setUint16(o, t, true); v.setUint16(o + 2, ty, true); v.setUint32(o + 4, n, true); if (ty === 3) v.setUint16(o + 8, val, true); else v.setUint32(o + 8, val, true); });
   v.setUint32(ifd + 2 + nt * 12, 0, true);
-  u8.set(desc, descOff);
+  u8.set(desc, descOff); u8.set(docN, docOff); u8.set(soft, softOff);
   const den = 1000000, num = Math.max(1, Math.round(den / pxNm)); // pixels per nm as num/den
   v.setUint32(ratOff, num, true); v.setUint32(ratOff + 4, den, true); v.setUint32(ratOff + 8, num, true); v.setUint32(ratOff + 12, den, true);
   if (bits === 32) new Float32Array(buf, dataOff, w * h).set(arr); else u8.set(arr, dataOff);
@@ -1508,7 +1565,7 @@ function tiff(arr, w, h, bits, pxNm) {
 }
 function tiffFloat(arr, w, h) { return tiff(arr, w, h, 32, result.px); }
 function export8bitTIFF() {
-  if (!result || !display) return; const R = result, d = imgOff.getContext("2d").getImageData(0, 0, R.nx, R.ny).data, a = new Uint8Array(R.nx * R.ny);
+  if (!result || !display) return; const R = result, d = watermarked(R).getContext("2d").getImageData(0, 0, R.nx, R.ny).data, a = new Uint8Array(R.nx * R.ny);
   for (let i = 0; i < a.length; i++) a[i] = d[4 * i];
   download(fname(DET_TAG[S.detector] + "_8bit", "tif"), tiff(a, R.nx, R.ny, 8, R.px)); saveCompanions();
 }
@@ -1521,12 +1578,12 @@ const DET_TAG = { inlens: "SE", bse: "BSE", class: "material", height: "height" 
 function fname(what, ext) { const R = result; return uniq(`PPS_${R.id}_${R.params.kV}kV_${+R.px.toFixed(2)}nm_${what}.${ext}`); }
 function exportPNG(caption) {
   if (!result || !display) return;
-  const src = imgOff, R = result;
+  const R = result, src = watermarked(R, caption ? [[0, R.ny - 64, Math.ceil(scaleBarLen(R).L) + 50, R.ny]] : []);
   saveCompanions();
   if (!caption) { src.toBlob((b) => download(fname(DET_TAG[S.detector], "png"), b)); return; }
   const cap = 54, c = document.createElement("canvas"); c.width = src.width; c.height = src.height + cap; const g = c.getContext("2d");
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0);
-  const fov = R.nx * R.px, nice = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter((v) => v <= fov / 4).pop() || 10, L = nice / R.px;
+  const { nice, L } = scaleBarLen(R);
   g.fillStyle = "#fff"; g.fillRect(20, src.height - 28, L, 6); g.font = "16px sans-serif"; g.textAlign = "center"; g.fillText(lenTxt(nice), 20 + L / 2, src.height - 36);
   g.fillStyle = "#111"; g.textAlign = "left"; g.font = "12px sans-serif";
   const P = R.params, y = yields(P.kV);
@@ -1548,7 +1605,7 @@ function exportTruthTIFF() { const R = result; if (!R || !R.truth) return; downl
 function exportComponents() {
   if (!result) return; const R = result;
   download(fname(`raw_10x${R.ny}x${R.nx}`, "f32"), new Blob([R.comp.buffer.slice(0)]));
-  const meta = { layout: "float32, 10 channels × ny × nx, row 0 = top", channels: ["SE1 silica", "SE1 patch", "SE1 oxide", "SE1 silicon", "SE2 silica", "SE2 patch", "SE2 oxide", "SE2 silicon", "BSE fraction", "SE escaped (all, no collection)"],
+  const meta = { note: SIM_NOTE + ". Monte Carlo simulation, not a measurement.", software: SIM_SOFT, layout: "float32, 10 channels × ny × nx, row 0 = top", channels: ["SE1 silica", "SE1 patch", "SE1 oxide", "SE1 silicon", "SE2 silica", "SE2 patch", "SE2 oxide", "SE2 silicon", "BSE fraction", "SE escaped (all, no collection)"],
     units: "keV of energy loss × SE escape probability × detector line of sight, per primary electron (divide by S_bulk / yield to get SE per primary)", nx: R.nx, ny: R.ny, px_nm: R.px, x0_nm: R.x0, y0_nm_top: R.y0,
     bulk_calibration: R.bulk.map((b, k) => ({ material: ["silica", R.params.patchMat, "oxide", "silicon"][k], S: b.S, S_SE1: b.S1, eta: b.eta })), settings: R.params };
   download(fname("raw", "json"), new Blob([JSON.stringify(meta, null, 1)], { type: "application/json" })); saveCompanions();
@@ -1626,6 +1683,7 @@ function numberedPNG(R) {
       const tx = (x0 + x1) / 2 * s, ty = (y0 + y1) / 2 * s, t = String(k.n) + (k.pat ? "" : "°");
       g.strokeStyle = "#000"; g.strokeText(t, tx, ty); g.fillStyle = "#fff"; g.fillText(t, tx, ty);
     }
+    burnWatermark(g, R, s);
     c.toBlob(res);
   });
 }
@@ -1639,7 +1697,7 @@ async function saveCompanions(force) {
   if (!companionsDone.has(kCsv)) { companionsDone.add(kCsv); await download(fname("cores", "csv"), new Blob([coresCSV(R)], { type: "text/csv" })); }
 }
 const EXPORTS = [
-  ["PNG as shown", "8-bit greyscale of the selected detector, linear between the black and white levels, one pixel per scan pixel.", () => exportPNG(false), "img"],
+  ["PNG as shown", "8-bit greyscale of the selected detector, linear between the black and white levels, one pixel per scan pixel. Every saved image carries a white \u201cSimulated image\u201d label on bare substrate and \u201cImage simulated by Patchy Particle SEM\u201d in its file header.", () => exportPNG(false), "img"],
   ["PNG with scale bar and caption", "The same image with a scale bar and a two-line caption listing the instrument settings.", () => exportPNG(true), "img"],
   ["8-bit TIFF with scale (ImageJ)", "The image as shown, 8-bit greyscale, with the pixel size in nm stored so that ImageJ / Fiji sets the scale automatically on opening.", export8bitTIFF, "img"],
   ["Particle numbers and patch measurements (PNG + CSV)", "Saved automatically with the first image you save from a run. The image with each core's number on it (° = core without a patch), and a table with each core in the image: position, size, and for patched cores the measured coverage, rim length, volume, mass and thicknesses.", saveCompanions, "img"],
