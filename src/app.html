@@ -223,7 +223,7 @@ input[type=file] { display: none; }
         <div class="selpanel" id="selPanel" hidden>
           <div class="selhead"><b id="selName">Core</b><button class="btn sm quiet" type="button" id="bDeselect" aria-label="Deselect">✕</button></div>
           <div class="selrow"><button class="btn sm" type="button" id="bMove" title="Drag the core to a free place and release it there. If it lands on another core, it slides to the nearest free spot.">Move</button>
-            <button class="btn sm" type="button" id="bRotate" title="Rotate the core in 3D: drag on the image, or type the angles. Click again to drop it in the new orientation.">Rotate</button></div>
+            <button class="btn sm" type="button" id="bRotate" title="Rotate the core in 3D: drag on the image and release to place it. You can also type the tilt and azimuth below.">Rotate</button></div>
           <div class="selgrid">
             <span title="Diameter of this core. The patch is rebuilt with the same coverage fraction; neighbours are pushed aside if it grows.">Diameter (nm)</span>
             <span class="pm"><button class="btn sm quiet" type="button" id="selDm" aria-label="Smaller">−</button><input type="number" id="selD" step="5" min="20" class="num" aria-label="Core diameter in nm"><button class="btn sm quiet" type="button" id="selDp" aria-label="Larger">+</button></span>
@@ -931,7 +931,7 @@ function specDown(wx, wy, sx, sy) {
     const p = specimen.P[sel], ox = mv.x - wx, oy = mv.y - wy;
     return { move: (x, y) => { mv.x = x + ox; mv.y = y + oy; mv.bad = overlapsAt(sel, mv.x, mv.y) > 0; specV.changed(); }, up: () => dropMoved() };
   }
-  if (rot) { let lx = sx, ly = sy; return { move: (x, y, sx2, sy2) => { rotateBy(sx2 - lx, sy2 - ly); lx = sx2; ly = sy2; }, up: () => checkOverlap() }; }
+  if (rot) { let lx = sx, ly = sy, turned = false; return { move: (x, y, sx2, sy2) => { rotateBy(sx2 - lx, sy2 - ly); lx = sx2; ly = sy2; turned = true; }, up: () => { if (turned) toggleRotate(); } }; }   // release = drop
   const c = cornerHit(sx, sy);
   if (c) return { move: (x, y) => setRoiFromCorners(c.anchor, [x, y]), up: roiDone };
   const inside = insideRoi(wx, wy), d = { x0: S.x0, y0: S.y0 }; let moved = false;
@@ -960,10 +960,10 @@ function updateEditUI() {
   if (!ok) return;
   const p = specimen.P[sel];
   $("selName").textContent = `Core ${sel + 1}` + (p.pat ? "" : " · no patch");
-  $("bRotate").textContent = rot ? "Drop" : "Rotate"; $("bRotate").disabled = !p.pat || !!mv; $("bRotate").setAttribute("aria-pressed", String(!!rot));
+  $("bRotate").textContent = rot ? "Cancel rotate" : "Rotate"; $("bRotate").disabled = !p.pat || !!mv; $("bRotate").setAttribute("aria-pressed", String(!!rot));
   $("bMove").textContent = mv ? "Cancel move" : "Move"; $("bMove").disabled = !!rot; $("bMove").setAttribute("aria-pressed", String(!!mv));
   const busy = !!(rot || mv);
-  $("selTilt").disabled = $("selAz").disabled = !rot; $("bDeselect").disabled = busy;
+  $("selTilt").disabled = $("selAz").disabled = busy || !p.pat; $("bDeselect").disabled = busy;
   for (const id of ["selD", "selDm", "selDp"]) $(id).disabled = busy;
   for (const id of ["selC", "selCm", "selCp"]) $(id).disabled = busy || !p.pat;
   if (document.activeElement !== $("selD")) $("selD").value = +(2 * p.R).toFixed(1);
@@ -978,13 +978,17 @@ function showSelAngles() {
   $("selTilt").value = (Math.acos(clamp(e[2], -1, 1)) * 180 / Math.PI).toFixed(0);
   let az = Math.atan2(e[1], e[0]) * 180 / Math.PI; if (az < 0) az += 360; $("selAz").value = az.toFixed(0);
 }
-function anglesToAxis() { if (!rot) return; const t = (+$("selTilt").value || 0) * Math.PI / 180, a = (+$("selAz").value || 0) * Math.PI / 180; rot.e = [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)]; specV.changed(); checkOverlap(); }
+// typed angles apply at once (no Rotate mode needed)
+function anglesToAxis() {
+  if (!specimen || sel < 0 || mv || !specimen.P[sel].pat) return; const t = (+$("selTilt").value || 0) * Math.PI / 180, a = (+$("selAz").value || 0) * Math.PI / 180;
+  rot = { e: [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)] }; toggleRotate();
+}
 function checkOverlap() {
   if (!rot) return; const P = specimen.P, p = { ...P[sel], e: rot.e }, sp = ENG.supportFn(p); let n = 0;
   P.forEach((q, j) => { if (j === sel) return; const dx = q.x - p.x, dy = q.y - p.y, r = Math.hypot(dx, dy); if (r > 1200) return; const a = Math.atan2(dy, dx), sq = ENG.supportFn(q);
     const at = (h, ang) => { let k = Math.round(ang / (2 * Math.PI) * h.length) % h.length; if (k < 0) k += h.length; return h[k]; };
     if (r < at(sp, a) + at(sq, a + Math.PI)) n++; });
-  $("selNote").textContent = n ? `The patch now overlaps ${n} neighbour${n > 1 ? "s" : ""}. They will be pushed aside when you drop the core.` : "Drag on the image to rotate, or type the angles. Click Drop when done.";
+  $("selNote").textContent = n ? `The patch now overlaps ${n} neighbour${n > 1 ? "s" : ""}. They will be pushed aside when you drop the core.` : "Drag on the image to turn the core; it is placed when you release.";
 }
 function pushUndo() { undoStack.push(JSON.stringify(specimen.layout)); if (undoStack.length > 30) undoStack.shift(); }
 function specimenEdited(fixed = -1) {
@@ -993,6 +997,7 @@ function specimenEdited(fixed = -1) {
   if (specimen.src === "default") { specimen.src = "edited"; }
   storeSpecimen(); previewKey = ""; prev = prev; markStale(); schedulePreview(); updateEditUI(); specV.changed();
 }
+function cancelRotate() { if (!rot) return; rot = null; updateEditUI(); specV.changed(); }
 function toggleRotate() {
   if (!specimen || sel < 0) return;
   if (!rot) { rot = { e: [...specimen.P[sel].e] }; updateEditUI(); checkOverlap(); specV.changed(); return; }
@@ -1735,7 +1740,7 @@ $("bFitRoi").onclick = () => fitRoi();
 $("bDilate").onclick = () => dilate();
 $("bUndo").onclick = () => undoEdit();
 $("bRepack").onclick = () => repack();
-$("bRotate").onclick = () => toggleRotate();
+$("bRotate").onclick = () => (rot ? cancelRotate() : toggleRotate());
 $("bMove").onclick = () => toggleMove();
 $("selD").onchange = () => setCoreDiameter($("selD").value);
 $("selDm").onclick = () => setCoreDiameter(2 * specimen.layout[sel].R - 5);

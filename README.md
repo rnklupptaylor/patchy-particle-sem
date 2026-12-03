@@ -19,7 +19,7 @@ A browser app that simulates scanning electron microscope (SEM) images of silica
      - *Move* it by dragging it to a free place.
      - Change its *diameter*. The patch keeps its coverage fraction.
      - Change its *coverage*.
-     - *Rotate* it in 3D by dragging on the image. *Drop* places it.
+     - *Rotate* it in 3D by dragging on the image. It is placed when you release.
 
      Overlapped neighbours are pushed aside.
    - *Dilate by* widens every gap between cores by the given distance. *Repack* returns them to their close-packed places from before any dilation, also after saving and loading.
