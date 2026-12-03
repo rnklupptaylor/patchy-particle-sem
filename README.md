@@ -39,6 +39,8 @@ A browser app that simulates scanning electron microscope (SEM) images of silica
    - volume and mass
    - thickness at the centre, mean and maximum, and near the rim
 
+Every saved image carries a white *Simulated image* label, burned in on bare substrate, and *Image simulated by Patchy Particle SEM* in its file header (PNG text chunks, TIFF DocumentName and Software tags), so that simulated and real images cannot be mixed up.
+
 File names are short and unique: `PPS_<run date-time>_<kV>_<nm per px>_<content>.<ext>`, for example `PPS_261202-230512_10kV_3.9nm_SE_8bit.tif`.
 
 The physics, the rules applied at each Monte Carlo step and the references are under *About the model* in the menu.
