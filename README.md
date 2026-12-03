@@ -15,8 +15,14 @@ A browser app that simulates scanning electron microscope (SEM) images of silica
    - *Materials*, *Beam and scan*, *Dose and display*, *SE yields* and *Charging*.
 2. **01 Specimen model (top view)** is a quick top view of the 3D model: one vertical ray per pixel, with the grey level set by the material and the surface slope. It is not an SEM image.
    - Edit the scan area: drag to draw a new one, drag inside it to move it, or drag a corner to resize it. *Fit scan area to specimen* encloses every core.
-   - Rotate one core: click it, choose *Rotate*, and drag on the image. *Drop* places it, and any neighbours it now overlaps are pushed aside.
-   - *Dilate by* widens every gap between cores by the given distance.
+   - Edit one core: click it and a panel opens next to it.
+     - *Move* it by dragging it to a free place.
+     - Change its *diameter*. The patch keeps its coverage fraction.
+     - Change its *coverage*.
+     - *Rotate* it in 3D by dragging on the image. *Drop* places it.
+
+     Overlapped neighbours are pushed aside.
+   - *Dilate by* widens every gap between cores by the given distance. *Repack* returns them to their close-packed places from before any dilation, also after saving and loading.
 3. **02 Patch cross section and plan view** shows the patch edge on a demo core and updates as you type.
 4. **Simulate image** (Ctrl+Enter) asks for the pixel size, trajectories per pixel, collection rays and Monte Carlo seed. It shows the image size and an estimated run time. **03 Simulated image** shows the result. Dose, display, SE yields and charging apply instantly, with no new run.
 5. **04 Export**:
