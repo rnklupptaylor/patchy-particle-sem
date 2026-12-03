@@ -96,10 +96,20 @@ main { grid-area: main; display: grid; grid-template-rows: minmax(0, 1fr) auto; 
 .strip .sp { flex: 1 }
 .strip .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
 input.num { width: 64px; font: 13px var(--f-mono); padding: 4px 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; }
-.selpanel { position: absolute; right: 10px; top: 46px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: calc(100% - 20px); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.selpanel { position: absolute; right: 10px; top: 46px; display: flex; flex-direction: column; gap: 8px; width: 250px; max-width: calc(100% - 20px); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 .selpanel label { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); }
 .selpanel input:disabled { opacity: .5; }
-.selnote { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.selnote { font-size: 12px; color: var(--muted); }
+.selpanel, .stage canvas { -webkit-user-select: none; user-select: none; }
+.selnote:empty { display: none; }
+.selhead, .selrow { display: flex; align-items: center; gap: 6px; }
+.selhead b { flex: 1; }
+.selrow .btn { flex: 1; }
+.selgrid { display: grid; grid-template-columns: auto auto; align-items: center; gap: 5px 8px; color: var(--ink-2); font-size: 12px; }
+.selgrid .pm { display: inline-flex; align-items: center; gap: 2px; justify-self: end; }
+.selgrid .pm .btn { padding: 2px 7px; min-width: 0; }
+.selgrid input.num { width: 62px; }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); background: var(--surface-2); }
 .selnote:empty { display: none; }
 .simgrid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px; align-items: center; margin: 12px 0; }
 .simgrid .chips { margin: 0; }
@@ -155,7 +165,7 @@ input[type=file] { display: none; }
   .stage { min-height: 72vw; }
   .split { grid-template-columns: minmax(0, 1fr); }
   .split .legend { display: none; }
-  .selpanel { top: auto; bottom: 10px; left: 10px; right: 10px; }
+  .selpanel { width: 230px; }
   #specStage:has(.selpanel:not([hidden])) .legend { display: none; }
   .cards { padding: 16px; }
   .brand span { display: none; }
@@ -206,15 +216,24 @@ input[type=file] { display: none; }
         <span class="sep"></span>
         <button class="btn sm" type="button" id="bDilate" title="Move the cores apart so that every gap between neighbouring cores grows by this distance. Overlaps are relaxed with the smallest possible moves.">Dilate by</button>
         <input type="number" id="dilVal" value="5" min="0" step="1" class="num" aria-label="Dilate distance in nm" title="Distance in nm added to the gaps between neighbouring cores"><span>nm</span>
-        <button class="btn sm" type="button" id="bUndo" disabled title="Undo the last rotation or dilation">Undo</button>
+        <button class="btn sm" type="button" id="bRepack" title="Return the cores to their close-packed places from before any dilation. Works after saving and loading too.">Repack</button>
+        <button class="btn sm" type="button" id="bUndo" disabled title="Undo the last edit">Undo</button>
       </div>
       <div class="stage" id="specStage"><canvas id="specCanvas"></canvas><div class="hud" id="specHud"></div>
         <div class="selpanel" id="selPanel" hidden>
-          <b id="selName">Core</b>
-          <label>tilt <input type="number" id="selTilt" step="1" class="num" title="Angle between the patch axis and the vertical (0° = patch on top, 90° = patch on the side, 180° = patch underneath)"></label>
-          <label>azimuth <input type="number" id="selAz" step="1" class="num" title="Direction of the patch axis in the image plane (0° = right, 90° = up)"></label>
-          <button class="btn sm primary" type="button" id="bRotate" title="Rotate the core in 3D: drag on the image, or type the angles. Click again to drop it in the new orientation.">Rotate</button>
-          <button class="btn sm quiet" type="button" id="bDeselect" aria-label="Deselect">✕</button>
+          <div class="selhead"><b id="selName">Core</b><button class="btn sm quiet" type="button" id="bDeselect" aria-label="Deselect">✕</button></div>
+          <div class="selrow"><button class="btn sm" type="button" id="bMove" title="Drag the core to a free place and release it there. If it lands on another core, it slides to the nearest free spot.">Move</button>
+            <button class="btn sm" type="button" id="bRotate" title="Rotate the core in 3D: drag on the image, or type the angles. Click again to drop it in the new orientation.">Rotate</button></div>
+          <div class="selgrid">
+            <span title="Diameter of this core. The patch is rebuilt with the same coverage fraction; neighbours are pushed aside if it grows.">Diameter (nm)</span>
+            <span class="pm"><button class="btn sm quiet" type="button" id="selDm" aria-label="Smaller">−</button><input type="number" id="selD" step="5" min="20" class="num" aria-label="Core diameter in nm"><button class="btn sm quiet" type="button" id="selDp" aria-label="Larger">+</button></span>
+            <span title="Nominal patch coverage of this core: the fraction of the core surface under the patch. Typed values stay with this core when the global coverage setting changes.">Coverage</span>
+            <span class="pm"><button class="btn sm quiet" type="button" id="selCm" aria-label="Less coverage">−</button><input type="number" id="selC" step="0.01" min="0.02" max="0.48" class="num" aria-label="Patch coverage"><button class="btn sm quiet" type="button" id="selCp" aria-label="More coverage">+</button></span>
+            <span title="Angle between the patch axis and the vertical (0° = patch on top, 90° = patch on the side, 180° = patch underneath)">Tilt (°)</span>
+            <span class="pm"><input type="number" id="selTilt" step="1" class="num" aria-label="Tilt in degrees"></span>
+            <span title="Direction of the patch axis in the image plane (0° = right, 90° = up)">Azimuth (°)</span>
+            <span class="pm"><input type="number" id="selAz" step="1" class="num" aria-label="Azimuth in degrees"></span>
+          </div>
           <span class="selnote" id="selNote"></span>
         </div></div>
     </section>
@@ -670,7 +689,7 @@ function derive(layout, fixed = -1) {
   const pats = layout.filter((q) => q.pat), mean0 = pats.reduce((a, q) => a + q.cov0, 0) / Math.max(1, pats.length) || 0.25;
   const P = layout.map((q) => {
     const p = { x: q.x, y: q.y, R: q.R, pat: q.pat, e: [...q.e], s: 0, R2: 0, ct: 1, ver: q.ver || 0 };
-    if (q.pat) { const cov = coverageFor(q.R, q.cov0 / mean0), g = ENG.lensGeom(q.R, cov, S.Tc); p.s = g.s; p.R2 = g.R2; p.ct = g.ct; }
+    if (q.pat) { const cov = q.covSet != null ? q.covSet : coverageFor(q.R, q.cov0 / mean0), g = ENG.lensGeom(q.R, cov, S.Tc); p.s = g.s; p.R2 = g.R2; p.ct = g.ct; }
     return p;
   });
   ENG.relax(P, P.map(ENG.supportFn), 800, fixed);
@@ -701,7 +720,7 @@ async function generateSpecimen() {
   try {
     const P = await callP(aux, 0, "particles", { sp }, (f) => { if (my === genSerial) setStage("Building a new specimen", f); });
     if (my !== genSerial) return;
-    rot = null; sel = -1; undoStack = [];
+    rot = null; mv = null; sel = -1; undoStack = [];
     setSpecimen(toLayout(P), "gen:" + JSON.stringify(sp), "generated"); patchCache.clear(); specFitted = false; storeSpecimen(); markStale(); specimenReady(); fitScanToSpecimen();
   } catch (e) { showError(e); }
 }
@@ -799,7 +818,7 @@ function scaleBar(g, v, nmPerUnit, x, y) {
 }
 
 // ============================================================================ tab 01: specimen preview + scan area
-let specFitted = false, sel = -1, rot = null, verCounter = 1000;
+let specFitted = false, sel = -1, rot = null, mv = null, verCounter = 1000;
 const specV = new View($("specCanvas"), { flipY: true, draw: drawSpec, down: specDown, dbl: specDbl, hover: specHover, onView: () => schedulePreview(), fit: () => { if (pendingFitRoi && specimen) { pendingFitRoi = false; fitRoi(); } else fitSpecimen(); } });
 function specBounds() {
   const P = specimen ? specimen.P : []; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -834,7 +853,14 @@ function drawSpec(g, v) {
   const r = roiRect(), [ax, ay] = v.toScreen(r.x0, r.y1), [bx, by] = v.toScreen(r.x1, r.y0);
   g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.rect(0, 0, v.W, v.H); g.rect(ax, ay, bx - ax, by - ay); g.fill("evenodd");
   // selected core (and its rotated version)
-  if (specimen && sel >= 0 && specimen.P[sel]) {
+  if (specimen && sel >= 0 && specimen.P[sel] && mv) {
+    // core being moved: hide it at its old place, draw it under the pointer (red ring while it overlaps another core)
+    const p = specimen.P[sel], [ox, oy] = v.toScreen(p.x, p.y), rr = p.R * v.k, [cx, cy] = v.toScreen(mv.x, mv.y);
+    g.fillStyle = "#0a0a09"; g.beginPath(); g.arc(ox, oy, rr + 1.5, 0, 2 * Math.PI); g.fill();
+    g.setLineDash([4, 4]); g.strokeStyle = "rgba(240,239,236,.45)"; g.lineWidth = 1; g.beginPath(); g.arc(ox, oy, rr, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+    const spr = coreSprite(p, p.e, v.k); g.imageSmoothingEnabled = true; g.drawImage(spr, cx - rr, cy - rr, 2 * rr, 2 * rr);
+    g.strokeStyle = mv.bad ? "#e5484d" : ACC; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, rr + 3, 0, 2 * Math.PI); g.stroke();
+  } else if (specimen && sel >= 0 && specimen.P[sel]) {
     const p = specimen.P[sel], [cx, cy] = v.toScreen(p.x, p.y), rr = p.R * v.k;
     if (rot) {
       const spr = coreSprite(p, rot.e, v.k); g.imageSmoothingEnabled = true; g.drawImage(spr, cx - rr, cy - rr, 2 * rr, 2 * rr);
@@ -850,6 +876,32 @@ function drawSpec(g, v) {
   g.font = "12px " + getComputedStyle(document.documentElement).getPropertyValue("--f-mono");
   const lab = `scan area ${fmt(S.nx * S.px)} × ${fmt(S.ny * S.px)} nm`; g.fillStyle = "rgba(10,10,9,.72)"; const tw = g.measureText(lab).width; g.fillRect(ax, ay - 22, tw + 12, 19); g.fillStyle = "#f0efec"; g.fillText(lab, ax + 6, ay - 8);
   scaleBar(g, v, 1, v.W - 150, v.H - 80);
+  placeSelPanel();
+}
+// on a small view the panel may not fit beside the core: pan so the core sits in the free strip left of the panel
+function keepCoreBesidePanel() {
+  const el = $("selPanel"); if (el.hidden || sel < 0 || !specimen) return;
+  const v = specV, p = specimen.P[sel], [cx, cy] = v.toScreen(p.x, p.y), rr = p.R * v.k, w = el.offsetWidth, h = el.offsetHeight;
+  const r = el.getBoundingClientRect(), c = v.c.getBoundingClientRect(), px0 = r.left - c.left, py0 = r.top - c.top;
+  const covered = cx + rr > px0 && cx - rr < px0 + w && cy + rr > py0 && cy - rr < py0 + h; if (!covered) return;
+  const tx = Math.max(rr + 8, (v.W - w - 30) / 2), ty = clamp(cy, rr + 8, v.H - rr - 8);
+  v.cx += (cx - tx) / v.k; v.cy -= v.fy * (cy - ty) / v.k; v.changed();
+}
+// keep the selection panel next to the selected core (right of it, or left when there is no room)
+function placeSelPanel() {
+  const el = $("selPanel"); if (el.hidden || !specimen || sel < 0 || !specimen.P[sel]) return;
+  const v = specV, p = specimen.P[sel], [cx, cy] = v.toScreen(mv ? mv.x : p.x, mv ? mv.y : p.y), rr = p.R * v.k;
+  const w = el.offsetWidth, h = el.offsetHeight, W = v.W, H = v.H, gap = 14;
+  // try right, left, below, above the core; take the first that fits, else the one that covers the core least
+  const cands = [[cx + rr + gap, cy - h / 2], [cx - rr - gap - w, cy - h / 2], [cx - w / 2, cy + rr + gap], [cx - w / 2, cy - rr - gap - h]];
+  let best = null, bestCost = Infinity;
+  for (const [x0, y0] of cands) {
+    const x = clamp(x0, 8, Math.max(8, W - w - 8)), y = clamp(y0, 8, Math.max(8, H - h - 8));
+    const ox = Math.max(0, Math.min(x + w, cx + rr) - Math.max(x, cx - rr)), oy = Math.max(0, Math.min(y + h, cy + rr) - Math.max(y, cy - rr));
+    const cost = ox * oy + 0.01 * Math.hypot(x - x0, y - y0); if (cost < bestCost) { bestCost = cost; best = [x, y]; } if (cost < 1) break;
+  }
+  const [x, y] = best;
+  el.style.left = Math.round(x) + "px"; el.style.top = Math.round(y) + "px"; el.style.right = "auto";
 }
 function cornerHit(sx, sy) {
   const r = roiRect(), C = [[r.x0, r.y1, r.x1, r.y0], [r.x1, r.y1, r.x0, r.y0], [r.x0, r.y0, r.x1, r.y1], [r.x1, r.y0, r.x0, r.y1]];
@@ -875,6 +927,10 @@ function rotateBy(dxs, dys) {
   showSelAngles(); specV.changed();
 }
 function specDown(wx, wy, sx, sy) {
+  if (mv) {
+    const p = specimen.P[sel], ox = mv.x - wx, oy = mv.y - wy;
+    return { move: (x, y) => { mv.x = x + ox; mv.y = y + oy; mv.bad = overlapsAt(sel, mv.x, mv.y) > 0; specV.changed(); }, up: () => dropMoved() };
+  }
   if (rot) { let lx = sx, ly = sy; return { move: (x, y, sx2, sy2) => { rotateBy(sx2 - lx, sy2 - ly); lx = sx2; ly = sy2; }, up: () => checkOverlap() }; }
   const c = cornerHit(sx, sy);
   if (c) return { move: (x, y) => setRoiFromCorners(c.anchor, [x, y]), up: roiDone };
@@ -888,25 +944,34 @@ function specDown(wx, wy, sx, sy) {
     up: () => { if (moved) roiDone(); else selectCore(coreAt(wx, wy)); },
   };
 }
-function specHover(wx, wy, sx, sy) { const c = cornerHit(sx, sy); specV.c.style.cursor = spaceDown ? "" : rot ? "grab" : c ? (c.nwse ? "nwse-resize" : "nesw-resize") : coreAt(wx, wy) >= 0 && !insideRoi(wx, wy) ? "pointer" : insideRoi(wx, wy) ? "move" : "crosshair"; }
+function specHover(wx, wy, sx, sy) { const c = cornerHit(sx, sy); specV.c.style.cursor = spaceDown ? "" : rot || mv ? "grab" : c ? (c.nwse ? "nwse-resize" : "nesw-resize") : coreAt(wx, wy) >= 0 && !insideRoi(wx, wy) ? "pointer" : insideRoi(wx, wy) ? "move" : "crosshair"; }
 function specDbl(wx, wy) {
-  if (rot) return; const i = coreAt(wx, wy); if (i < 0) return; const best = specimen.P[i];
+  if (rot || mv) return; const i = coreAt(wx, wy); if (i < 0) return; const best = specimen.P[i];
   setField("x0", +(best.x - S.nx * S.px / 2).toFixed(1)); setField("y0", +(best.y + S.ny * S.px / 2).toFixed(1)); roiDone(); specV.changed();
 }
 // ---- selection, rotation, dilation, undo
 function selectCore(i) {
-  if (rot) return; sel = i; updateEditUI(); specV.changed();
+  if (rot || mv) return; sel = i; updateEditUI(); specV.changed();
+  if (i >= 0) requestAnimationFrame(keepCoreBesidePanel);
 }
 function updateEditUI() {
   const ok = specimen && sel >= 0 && specimen.P[sel];
   $("selPanel").hidden = !ok; $("bUndo").disabled = !undoStack.length;
   if (!ok) return;
   const p = specimen.P[sel];
-  $("selName").textContent = `Core ${sel + 1} · ${fmt(2 * p.R)} nm` + (p.pat ? "" : " · no patch");
-  $("bRotate").textContent = rot ? "Drop" : "Rotate"; $("bRotate").disabled = !p.pat;
-  $("selTilt").disabled = $("selAz").disabled = !rot; $("bDeselect").disabled = !!rot;
+  $("selName").textContent = `Core ${sel + 1}` + (p.pat ? "" : " · no patch");
+  $("bRotate").textContent = rot ? "Drop" : "Rotate"; $("bRotate").disabled = !p.pat || !!mv; $("bRotate").setAttribute("aria-pressed", String(!!rot));
+  $("bMove").textContent = mv ? "Cancel move" : "Move"; $("bMove").disabled = !!rot; $("bMove").setAttribute("aria-pressed", String(!!mv));
+  const busy = !!(rot || mv);
+  $("selTilt").disabled = $("selAz").disabled = !rot; $("bDeselect").disabled = busy;
+  for (const id of ["selD", "selDm", "selDp"]) $(id).disabled = busy;
+  for (const id of ["selC", "selCm", "selCp"]) $(id).disabled = busy || !p.pat;
+  if (document.activeElement !== $("selD")) $("selD").value = +(2 * p.R).toFixed(1);
+  if (document.activeElement !== $("selC")) $("selC").value = p.pat ? +((1 - p.ct) / 2).toFixed(3) : "";
   showSelAngles();
-  if (!rot) $("selNote").textContent = p.pat ? "" : "This core has no patch, so rotating it changes nothing.";
+  if (mv) $("selNote").textContent = "Drag the core to a free place and release it. It slides to the nearest free spot if it lands on another core.";
+  else if (!rot) $("selNote").textContent = p.pat ? "" : "This core has no patch.";
+  requestAnimationFrame(placeSelPanel);
 }
 function showSelAngles() {
   const e = rot ? rot.e : specimen.P[sel].e;
@@ -936,16 +1001,87 @@ function toggleRotate() {
   specimenEdited(sel);
   setStage(`Core ${sel + 1} dropped in its new orientation; neighbours relaxed where needed`, 1);
 }
+// ---- move: drag the core to a free place
+function overlapsAt(i, x, y) {
+  const P = specimen.P, p = { ...P[i], x, y }, sp = ENG.supportFn(p); let n = 0;
+  const at = (h, ang) => { let k = Math.round(ang / (2 * Math.PI) * h.length) % h.length; if (k < 0) k += h.length; return h[k]; };
+  P.forEach((q, j) => { if (j === i) return; const dx = q.x - x, dy = q.y - y, r = Math.hypot(dx, dy); if (r > 1200) return; const a = Math.atan2(dy, dx); if (r < at(sp, a) + at(ENG.supportFn(q), a + Math.PI) + 0.5) n++; });
+  return n;
+}
+function toggleMove() {
+  if (!specimen || sel < 0 || rot) return;
+  if (mv) { mv = null; updateEditUI(); specV.changed(); return; }
+  const p = specimen.P[sel]; mv = { x: p.x, y: p.y, bad: false }; updateEditUI(); specV.changed();
+}
+function dropMoved() {
+  if (!mv) return; const i = sel, P = specimen.P, p = P[i];
+  if (Math.hypot(mv.x - p.x, mv.y - p.y) < 0.5) return;   // a click without dragging keeps move mode on
+  // slide only the moved core out of any overlap (its neighbours stay where they are)
+  const at = (h, ang) => { let k = Math.round(ang / (2 * Math.PI) * h.length) % h.length; if (k < 0) k += h.length; return h[k]; };
+  const sp = ENG.supportFn({ ...p }); let x = mv.x, y = mv.y;
+  for (let it = 0; it < 400; it++) {
+    let fx = 0, fy = 0, worst = 0;
+    P.forEach((q, j) => { if (j === i) return; const dx = x - q.x, dy = y - q.y, r = Math.hypot(dx, dy) + 1e-9; if (r > 1200) return; const a = Math.atan2(-dy, -dx), gap = r - at(sp, a) - at(ENG.supportFn(q), a + Math.PI) - 1;
+      if (gap < 0) { worst = Math.min(worst, gap); fx -= gap * dx / r; fy -= gap * dy / r; } });
+    if (worst >= 0) break; x += 0.6 * fx; y += 0.6 * fy;
+  }
+  pushUndo(); const q = specimen.layout[i]; q.x = x; q.y = y; delete q.pk; mv = null;
+  specimenEdited(i);
+  setStage(`Core ${i + 1} moved`, 1);
+}
+// ---- size and coverage of one core
+function setCoreDiameter(D) {
+  if (!specimen || sel < 0 || rot || mv) return; const q = specimen.layout[sel], p = specimen.P[sel];
+  D = clamp(+D || 2 * q.R, 20, 2000); if (Math.abs(D / 2 - q.R) < 0.05) { updateEditUI(); return; }
+  pushUndo();
+  if (q.pat && q.covSet == null) q.covSet = (1 - p.ct) / 2;   // keep the coverage fraction of this core
+  q.R = D / 2; q.ver = ++verCounter; specimenEdited(sel);
+  setStage(`Core ${sel + 1} is now ${fmt(D)} nm; patch rebuilt with the same coverage, neighbours moved where needed`, 1);
+}
+function setCoreCoverage(c) {
+  if (!specimen || sel < 0 || rot || mv) return; const q = specimen.layout[sel]; if (!q.pat) return;
+  c = clamp(+c || 0.25, 0.02, 0.48); if (q.covSet != null && Math.abs(q.covSet - c) < 1e-4) { updateEditUI(); return; }
+  pushUndo(); q.covSet = c; q.ver = ++verCounter; specimenEdited(sel);
+  setStage(`Core ${sel + 1}: patch coverage ${c.toFixed(3)}`, 1);
+}
 function dilate() {
   if (!specimen) return; const X = Math.max(0, +$("dilVal").value || 0); if (!X) return;
   pushUndo();
   const P = specimen.P.map((p) => ({ ...p })), SUP = P.map((p) => ENG.supportFn(p).map((v) => v + X / 2));
   ENG.relax(P, SUP, 3000, -1);
-  specimen.layout.forEach((q, j) => { q.x = P[j].x; q.y = P[j].y; });
+  // each core remembers its packed place from before the first dilation (kept in saved settings), for Repack
+  specimen.layout.forEach((q, j) => { if (!q.pk) q.pk = [q.x, q.y]; q.x = P[j].x; q.y = P[j].y; });
   specimenEdited(); fitScanToSpecimen();
   setStage(`Gaps between neighbouring cores increased by ${X} nm`, 1);
 }
-function undoEdit() { if (!undoStack.length || rot) return; specimen.layout = JSON.parse(undoStack.pop()); specimenEdited(); setStage("Last edit undone", 1); }
+// Repack: back to the close-packed places from before any dilation
+function repack() {
+  if (!specimen || rot || mv) return; const L = specimen.layout, has = L.some((q) => q.pk);
+  pushUndo();
+  if (has) {
+    L.forEach((q) => { if (q.pk) { q.x = q.pk[0]; q.y = q.pk[1]; delete q.pk; } });
+    specimenEdited();   // overlaps from cores resized or rotated since are relaxed
+    setStage("Cores returned to their close-packed places from before dilation", 1);
+  } else {
+    // no remembered places (older file): close the small gaps between neighbours, keeping clusters where they are
+    const P = specimen.P.map((p) => ({ ...p })), SUP = P.map((p) => ENG.supportFn(p)), N = P.length;
+    const at = (h, ang) => { let k = Math.round(ang / (2 * Math.PI) * h.length) % h.length; if (k < 0) k += h.length; return h[k]; };
+    const gapOf = (i, j) => { const dx = P[j].x - P[i].x, dy = P[j].y - P[i].y, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx); return [r - at(SUP[i], a) - at(SUP[j], a + Math.PI), dx / (r + 1e-9), dy / (r + 1e-9)]; };
+    const nn = []; for (let i = 0; i < N; i++) { let m = Infinity; for (let j = 0; j < N; j++) if (j !== i) m = Math.min(m, gapOf(i, j)[0]); nn.push(m); }
+    const close = nn.filter((g) => g < 80).sort((a, b) => a - b), G = close.length ? Math.min(80, 1.6 * close[close.length >> 1] + 2) : 0;
+    if (G > 1.5) for (let it = 0; it < 600; it++) {
+      const FX = new Float64Array(N), FY = new Float64Array(N); let moving = 0;
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const [g, ux, uy] = gapOf(i, j); if (g > G) continue; const f = g < 0 ? 0.5 * g : 0.25 * Math.min(g, 4); if (Math.abs(f) > 0.02) moving++; FX[i] += f * ux; FY[i] += f * uy; FX[j] -= f * ux; FY[j] -= f * uy; }
+      for (let i = 0; i < N; i++) { P[i].x += FX[i]; P[i].y += FY[i]; }
+      if (!moving) break;
+    }
+    specimen.layout.forEach((q, j) => { q.x = P[j].x; q.y = P[j].y; });
+    specimenEdited();
+    setStage(G > 1.5 ? `No remembered packed places in this specimen: gaps up to ${fmt(G)} nm between neighbours were closed` : "The cores are already close-packed", 1);
+  }
+  fitScanToSpecimen();
+}
+function undoEdit() { if (!undoStack.length || rot || mv) return; specimen.layout = JSON.parse(undoStack.pop()); specimenEdited(); setStage("Last edit undone", 1); }
 let rateMeasured = 0;
 function estimate(px, Ntr) {
   const W = S.nx * S.px, H = S.ny * S.px, nx = Math.max(8, Math.round(W / px)), ny = Math.max(8, Math.round(H / px)), tr = nx * ny * Ntr;
@@ -1569,7 +1705,7 @@ $("mSave").onclick = () => { openMenu(false); saveSettings(); };
 $("mLoad").onclick = () => { openMenu(false); $("fileSettings").click(); };
 $("mSpecimen").onclick = () => { openMenu(false); $("fileSpecimen").click(); };
 function restoreDefaults() {
-  if (rot) { rot = null; }
+  if (rot) { rot = null; } mv = null;
   clearTimeout(genTimer); genSerial++;
   for (const k in FIELDS) setField(k, FIELDS[k].def);
   try { localStorage.removeItem("pps_specimen"); } catch (e) {}
@@ -1582,10 +1718,10 @@ $("mReset").onclick = () => { openMenu(false); restoreDefaults(); };
 function applyTheme(t) { document.documentElement.dataset.theme = t; $("mTheme").firstChild.textContent = t === "dark" ? "Light mode " : "Dark mode "; $("mThemeK").textContent = t; readTheme(); specV.changed(); planV.changed(); xsV.changed(); try { localStorage.setItem("pps_theme", t); } catch (e) {} }
 $("mTheme").onclick = () => applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
 function loadSpecimenData(P, name) {
-  rot = null; sel = -1; undoStack = [];
+  rot = null; mv = null; sel = -1; undoStack = [];
   setSpecimen(toLayout(P), "file:" + name + ":" + Date.now(), "imported"); patchCache.clear(); specFitted = false; storeSpecimen(); markStale(); specimenReady(); fitScanToSpecimen();
 }
-$("fileSettings").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()), s = j.settings || j; const ks = []; for (const k in s) if (FIELDS[k]) { setField(k, s[k]); ks.push(k); } persist(); if (j.specimen && j.specimen.layout) { rot = null; sel = -1; undoStack = []; setSpecimen(j.specimen.layout, j.specimen.key || ("file:" + f.name), j.specimen.src === "default" ? "default" : "imported"); patchCache.clear(); storeSpecimen(); specimenReady(); } restoring = !!(j.specimen && j.specimen.layout); afterChange(ks); restoring = false; setStage("Settings loaded from " + f.name, 0); } catch (err) { showError(err); } e.target.value = ""; };
+$("fileSettings").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()), s = j.settings || j; const ks = []; for (const k in s) if (FIELDS[k]) { setField(k, s[k]); ks.push(k); } persist(); if (j.specimen && j.specimen.layout) { rot = null; mv = null; sel = -1; undoStack = []; setSpecimen(j.specimen.layout, j.specimen.key || ("file:" + f.name), j.specimen.src === "default" ? "default" : "imported"); patchCache.clear(); storeSpecimen(); specimenReady(); } restoring = !!(j.specimen && j.specimen.layout); afterChange(ks); restoring = false; setStage("Settings loaded from " + f.name, 0); } catch (err) { showError(err); } e.target.value = ""; };
 $("fileSpecimen").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { loadSpecimenData(parseParticlesText(await f.text()), f.name); showTab("spec"); } catch (err) { showError(err); } e.target.value = ""; };
 $("bFitSpec").onclick = () => fitScanToSpecimen();
 function fitScanToSpecimen() {
@@ -1598,7 +1734,15 @@ function fitScanToSpecimen() {
 $("bFitRoi").onclick = () => fitRoi();
 $("bDilate").onclick = () => dilate();
 $("bUndo").onclick = () => undoEdit();
+$("bRepack").onclick = () => repack();
 $("bRotate").onclick = () => toggleRotate();
+$("bMove").onclick = () => toggleMove();
+$("selD").onchange = () => setCoreDiameter($("selD").value);
+$("selDm").onclick = () => setCoreDiameter(2 * specimen.layout[sel].R - 5);
+$("selDp").onclick = () => setCoreDiameter(2 * specimen.layout[sel].R + 5);
+$("selC").onchange = () => setCoreCoverage($("selC").value);
+$("selCm").onclick = () => setCoreCoverage(+$("selC").value - 0.01);
+$("selCp").onclick = () => setCoreCoverage(+$("selC").value + 0.01);
 $("bDeselect").onclick = () => selectCore(-1);
 $("selTilt").onchange = $("selAz").onchange = () => anglesToAxis();
 $("bFitImg").onclick = () => fitImg();
@@ -1621,5 +1765,5 @@ const oldWhole = !!saved && saved.px === 1 && saved.nx === 3383 && saved.ny === 
 if (oldWhole) setField("px", FIELDS.px.def);
 const autoFitRoi = !saved || oldWhole || (saved.x0 === 887.5 && saved.y0 === 2110 && saved.nx === 1025 && saved.ny === 820);
 ensureSpecimen().then(() => { if (autoFitRoi) fitScanToSpecimen(); }).catch(showError);
-window.PPS = { S, setField, runSimulation, openSim, get result() { return result; }, get display() { return display; }, get demo() { return demo; }, get specimen() { return specimen; }, postProcess, showTab, setFocusKey, afterChange, selectCore, toggleRotate, rotateBy, dilate, undoEdit, restoreDefaults, specV, imgV, planV, xsV };
+window.PPS = { repack, toggleMove, setCoreDiameter, setCoreCoverage, overlapsAt, get mv() { return mv; }, S, setField, runSimulation, openSim, get result() { return result; }, get display() { return display; }, get demo() { return demo; }, get specimen() { return specimen; }, postProcess, showTab, setFocusKey, afterChange, selectCore, toggleRotate, rotateBy, dilate, undoEdit, restoreDefaults, specV, imgV, planV, xsV };
 </script>
