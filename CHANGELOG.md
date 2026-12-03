@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Favicon: a patched core.
 - Saved images carry a burned-in "Simulated image" label on bare substrate and "Image simulated by Patchy Particle SEM" in the file header.
 
 ## 1.0 (December 2026)
