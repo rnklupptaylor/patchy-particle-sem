@@ -2,7 +2,7 @@
 
 A browser app that simulates scanning electron microscope (SEM) images of silica cores carrying polycrystalline metal patches, lying on a silicon wafer with a native oxide. It runs a 3D Monte Carlo electron simulation on every CPU core of your computer (Web Workers). Nothing is installed and nothing is uploaded.
 
-**Live:** https://patchy-particle-sem.ipt-apps.workers.dev  
+**Live:** https://patchy-particle-sem.tinymatter.app  
 **Preview of the next version:** https://dev-patchy-particle-sem.ipt-apps.workers.dev
 
 ## Using the app
