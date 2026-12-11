@@ -4,7 +4,7 @@
   "assets": { "directory": "./build/deploy" },
   "workers_dev": true,
   // Own address; the workers.dev address above keeps working.
-  "routes": [{ "pattern": "patchy-particle-sem.smallscope.org", "custom_domain": true }],
+  "routes": [{ "pattern": "patchy-particle-sem.tinymatter.org", "custom_domain": true }],
   "preview_urls": true,
   "previews": {}
 }
