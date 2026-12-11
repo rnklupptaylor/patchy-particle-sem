@@ -1,5 +1,5 @@
 // Build the single-file app: build/deploy/index.html (engine sources and default specimen inlined).
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, cpSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,5 +15,6 @@ const html = '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta
 const out = join(root, "build", "deploy");
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "index.html"), html);
+cpSync(join(root, "src", "fonts"), join(out, "fonts"), { recursive: true }); // self-hosted fonts: nothing is loaded from other sites
 writeFileSync(join(out, "_headers"), "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n");
 console.log(`build/deploy/index.html ${Math.round(html.length / 1024)} KB`);
